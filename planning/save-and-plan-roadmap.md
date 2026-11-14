@@ -1,0 +1,330 @@
+# Save and Plan: implementation plan and roadmap
+
+Related design document: [`docs/design.md`](../docs/design.md). That document holds the full requirements (FR-1 to FR-27), non-functional requirements, and system design. This roadmap does not repeat them. It decides the order of work and how each step is checked.
+
+## 1. Status, goal, and success criteria
+
+**Status:** Approved. Phase 1 has no blockers. Phases 2, 3, and 7 have decision gates that must pass first.
+
+**Riskiest assumption:** that a plan actually gets you through your saves. Only real use can show it, so Phase 5 can start as soon as Phase 2 is done, alongside Phases 3 and 4.
+
+**Goal:** a personal Mac app that replaces sending posts to yourself on Messenger. You save links and screenshots quickly, find them by describing what you remember, and spread batches of saves across days with daily reminders.
+
+**Success criteria,** observed after two weeks of real use:
+
+- You no longer send posts to yourself on Messenger.
+- A described search finds the intended save in the top 3 results for most attempts.
+- You complete more planned items (watched, cooked, tried) than you did from Messenger.
+- Reminders arrive on time and you still act on them in week two.
+
+## 2. Scope
+
+**Included:** everything listed under "First version" in `docs/design.md` section 6. That covers link and screenshot saving, extraction, search, the planner with automatic spreading and "Arrange with AI," reminders, mark done with roll-forward, and export.
+
+**Excluded:** iOS, video file storage, logging into platforms inside the app, category-specific features like grocery lists, and other users or accounts.
+
+**Later, not in this roadmap:** Android, cloud sync, browser extension, calendar syncing or export, recurring plans, streaks, voice notes, tags and folders.
+
+## 3. Decisions and rationale
+
+| Decision | Reason | Basis |
+|---|---|---|
+| Electron app on Mac first, Android later, no iOS | You work on a Mac. Android costs a one-time $25 to publish versus $99 per year for iOS. | User-confirmed |
+| Save with a global shortcut and a small save window, paste into the app as backup | Closest to the speed of sending to yourself on Messenger. | User-confirmed |
+| Optional quick note on every save | The most reliable description for platforms that expose little, like Facebook. | User-confirmed |
+| Screenshot saving in the first version | The most reliable way to save Facebook posts, your original problem. | User-confirmed |
+| No video files stored | Expensive, and uses disk space. | User-confirmed |
+| Apple on-device model for summaries and tags | Tested on your Mac: accurate tags in about 3 seconds, free. | User-confirmed |
+| Apple Vision for reading text in images | Tested: got key text right. Apple's model alone invented text. | User-confirmed |
+| Gemini for search embeddings and image descriptions | Tested: Apple's embeddings had very thin margins, and its image descriptions were vague. | User-confirmed |
+| Local storage now, cloud (likely Convex) later | Simpler and free for one device. | User-confirmed |
+| Planner spreads automatically, you drag to adjust, plus "Arrange with AI" using Apple's model | Fast for many items, with AI for instructions like "easy meals on weekdays." | User-confirmed |
+| Planner works for any save, not just tutorials | You want to plan recipes and other content, not only videos. | User-confirmed |
+| No calendar sync, recurring plans, or streaks in the first version | Each adds a lot of work or depends on how you actually use plans. | User-confirmed |
+| Electron with React, TypeScript, and electron-vite | Common, well-supported setup for your skills. | User-confirmed |
+| SQLite through better-sqlite3, keyword search with FTS5 | Reliable local database with built-in keyword search. | User-confirmed |
+| Search compares embeddings directly, no vector index | Milliseconds for one person's library. sqlite-vec if it slows down. | User-confirmed |
+| Background work runs from a job table | Processing resumes after a restart. | User-confirmed |
+| Shortcut is Ctrl+Option+S | Cmd+Shift+S would take "Save As" away from every other app. | User-confirmed |
+| Default reminder time 9:00 AM, changeable per plan | A common morning time. | User-confirmed |
+| App starts at login and lives in the menu bar | Required for reminders to fire with the window closed. | User-confirmed |
+| Missed reminders show once on wake | A sleeping Mac would otherwise skip the day. | User-confirmed |
+| Unknown video length counts as 15 minutes in time-based plans | A neutral estimate. | User-confirmed |
+| Gemini key stored in the macOS Keychain | Keeps the key out of plain files. | User-confirmed |
+| Done is a checkbox for every kind of save, and unfinished items roll forward | Same for videos, recipes, and anything else. Keeps a missed day from piling up. | User-confirmed |
+| Export of the library | Local storage has no automatic backup. | User-confirmed |
+| One main screen: today's plan strip above the library and search | Saving, finding, and planning matter equally. Planning sets the app apart but never hides the saves. | User-confirmed |
+| Non-functional targets in `docs/design.md` section 9 | Set for a personal app on your Mac. | User-confirmed |
+
+## 4. Implementation plan
+
+### User flows
+
+The four flows (save a link, save a screenshot, find a save, plan a week) are defined step by step in `docs/design.md` section 7.
+
+### Edge cases
+
+- **Clipboard has no URL** when the shortcut is pressed: open the save window with an empty link field focused.
+- **Duplicate link:** show the existing save instead of creating a second one. Treat links as duplicates after removing tracking parameters like `utm_*` and `fbclid`.
+- **Shortcut already taken** by another app: registration fails. Show a message and let you pick another shortcut in settings.
+- **Link points nowhere useful,** like a Facebook login page: keep the save as partial with the link and note, and suggest adding a screenshot.
+- **No internet:** saving, browsing, planning, and reminders still work. Processing waits. Search falls back to keywords.
+- **Gemini key missing or invalid:** skip Gemini steps, mark saves as partial, and show a notice in settings.
+- **Apple model unavailable** (Apple Intelligence off, or the model downloading): skip summaries and tags, retry later.
+- **Mac asleep at reminder time:** show the missed reminder once on wake.
+- **Plan has more items than days:** put several items per day. Fewer items than days leaves some days empty.
+- **AI arrangement invalid** (missing items, made-up IDs, dates outside the plan): reject it and keep the automatic spread.
+- **Save deleted while in a plan:** remove it from all plans.
+
+### Technical approach
+
+The architecture, components, processing pipeline, search method, planner algorithm, and data model are in `docs/design.md` sections 10 and 11. Key points for building:
+
+- All database and file access lives in the Electron main process. Windows talk to it through a small typed set of IPC calls.
+- Background work runs from a job table, so it survives restarts. Each save runs these steps: extract, read text, describe image, summarize and tag, embed.
+- Each platform extractor and each AI provider sits behind a small interface, so one can be replaced without touching the others.
+
+### Reuse of existing code
+
+None. This is a new project with no code yet.
+
+### Validation approach
+
+- Each phase ends with acceptance checks you can run by hand on your Mac.
+- Logic with clear inputs and outputs gets automated tests: link normalization and platform detection, the planner's spreading and roll-forward, search result merging, and validation of AI arrangements.
+- Decision gates are small experiments with a stated pass condition, run before the phase that depends on them.
+
+## 5. Phase-by-phase roadmap
+
+### Phase 1: save a link and see it in a list
+
+**Outcome:** you can press a shortcut anywhere, save a link with a note, and see it in the main window after restarting the app.
+
+**Prerequisites:** none.
+
+**Work:**
+
+- [ ] Create the Electron, React, and TypeScript project with electron-vite in this repository.
+- [ ] Add SQLite with better-sqlite3 and create the `saves` table from the data model, with UUID IDs and timestamps.
+- [ ] Register the global shortcut, Ctrl+Option+S. On press, read the clipboard and open the save window (FR-1).
+- [ ] Build the save window: link field filled from the clipboard, note field, Enter saves, Escape closes (FR-2).
+- [ ] Normalize links and detect duplicates (FR-5).
+- [ ] Build the main window library: newest first, showing link, platform guessed from the domain, note, and date. Leave room at the top for the plan strip added in Phase 5.
+- [ ] Open the original link in the default browser on click.
+- [ ] Add pasting a link into the main window (FR-3).
+- [ ] Handle a shortcut that fails to register.
+- [ ] Unit tests for link normalization and platform detection.
+
+**Acceptance checks:**
+
+- With another app focused, pressing the shortcut shows the save window within 300 ms, with the copied link filled in.
+- Typing a note and pressing Enter closes the window, and the save appears at the top of the list.
+- Quitting and reopening the app keeps the save.
+- Saving the same link again, with or without `?utm_source=...`, shows the existing save.
+- Clicking a save opens the original post in your browser.
+- Force-quitting the app right after pressing Enter leaves the library readable, with that save either fully there or absent.
+
+### Phase 2: pull in details and save screenshots
+
+**Outcome:** saves fill in their title, author, thumbnail, and caption on their own, YouTube saves include length and transcript when available, and you can save screenshots.
+
+**Prerequisites:** Phase 1. Decision gate A.
+
+**Decision gate A, real link test:** take 3 to 5 real links you saved recently (Facebook, Instagram, YouTube, Pinterest) and record what each returns without logging in: title, description, image, author, and for YouTube, length and transcript. **Pass:** YouTube returns title, channel, thumbnail, and length for every test link. The results decide which extractors get built and how strongly the app suggests screenshots per platform. Facebook returning nothing does not fail the gate. It confirms screenshots carry that platform. **On a fail:** get a free YouTube Data API key and rerun the YouTube links. If length still fails, build Phase 2 without it, and time-based plans use the 15 minute estimate.
+
+**Work:**
+
+- [ ] Add the `jobs` table and a background queue that runs steps in order, retries with increasing delays, and survives restarts (FR-6, FR-11).
+- [ ] Detect every platform in FR-7 from the link, replacing the Phase 1 guess (FR-7).
+- [ ] Generic extractor: read a page's preview tags for title, description, image, and author (FR-8).
+- [ ] YouTube extractor: title, channel, thumbnail, length, and transcript when available, using the method chosen at gate A (FR-9).
+- [ ] Save thumbnails to the app's data folder.
+- [ ] Show a processing state, then ready or partial, with a retry action for partial saves.
+- [ ] Screenshot saving: drag onto the main window or paste into the save window, with an optional link and note (FR-4).
+- [ ] Show thumbnail, title, and author in the list.
+
+**Acceptance checks:**
+
+- A saved YouTube link shows its real title, channel, thumbnail, and length within 30 seconds.
+- A link that returns nothing useful ends as partial and keeps your link and note.
+- Quitting the app during processing and reopening it finishes the processing.
+- A dragged-in screenshot appears in the list with its image.
+
+### Phase 3: understand saves with AI
+
+**Outcome:** every save gets a summary, tags, text read from images, and a description of its image, all stored for search.
+
+**Prerequisites:** Phase 2. Decision gate B.
+
+**Decision gate B, Gemini setup:** confirm the current Gemini embedding and image models and their free-tier limits, and get an API key. **Pass:** the key works, and one embedding call plus one image description call succeed from a test script. **On a fail:** build Phase 3 with Apple's summaries and Vision text reading only, mark Gemini steps as partial, and decide with you on another embedding provider before Phase 4.
+
+**Work:**
+
+- [ ] Settings screen to enter the Gemini key, stored in the Keychain.
+- [ ] Swift helper that runs Apple Vision text reading on an image and prints JSON. Bundle it with the app (FR-10).
+- [ ] Start `fm serve` from the app when needed and call it for summaries and tags (FR-12).
+- [ ] Gemini image descriptions for screenshots and thumbnails (FR-10).
+- [ ] Handle a missing key and an unavailable Apple model as described in the edge cases.
+
+**Acceptance checks:**
+
+- A saved screenshot of a post gets its visible text extracted, and a description that names what the post is about.
+- A saved YouTube video gets a one-sentence summary and relevant tags.
+- With the Gemini key removed, saves still complete as partial, and adding the key back and retrying fills in the missing parts.
+- Searching the app's data folder for the Gemini key finds nothing.
+- Watching network traffic while saving a screenshot shows calls only to the platform's site and Gemini.
+
+### Phase 4: find saves by describing them
+
+**Outcome:** you type what you remember and get the right save near the top.
+
+**Prerequisites:** Phase 3.
+
+**Work:**
+
+- [ ] Build each save's search text from note, title, caption, summary, tags, extracted text, and image description.
+- [ ] Store a Gemini embedding per save, and re-embed when the note changes (FR-13).
+- [ ] Add the FTS5 keyword index.
+- [ ] Search: embed the query, compare against all saves, merge with keyword results, boost exact keyword hits (FR-14).
+- [ ] Fall back to keyword-only search when offline (FR-15).
+- [ ] Filters for platform, done or not done, and planned or not planned (FR-16).
+- [ ] Unit tests for result merging.
+
+**Acceptance checks:**
+
+- With at least 20 real saves, "subtitles that highlight words while someone talks" finds a save noted "captions follow the speaker" in the top 3.
+- Typing an exact tool name from a note returns that save first.
+- With Wi-Fi off, search still returns keyword matches.
+- Results appear within 500 ms after the query embedding returns.
+
+### Phase 5: plan saves across days
+
+**Outcome:** you pick saves, choose dates, and get a day-by-day plan you can adjust, finish, and fall behind on without breaking it.
+
+**Prerequisites:** Phase 2. Phase 4 helps for finding saves but is not required.
+
+**Work:**
+
+- [ ] Add the `plans` and `plan_items` tables.
+- [ ] Add today's plan strip above the library in the main window, showing a "Plan these" button when no plan is running.
+- [ ] Select saves in the library and create a plan with a name, start date, and end date (FR-17).
+- [ ] Spread by count, or by time when a daily minutes budget is set, using 15 minutes for unknown lengths (FR-18).
+- [ ] Week view with drag between days and reordering within a day (FR-19).
+- [ ] Mark items done. Roll unfinished past items forward (FR-21).
+- [ ] Allow a save in several plans (FR-22).
+- [ ] Remove deleted saves from plans (FR-27).
+- [ ] Unit tests for spreading by count, spreading by time, and roll-forward.
+
+**Acceptance checks:**
+
+- Planning 7 recipes over 7 days gives one per day.
+- Planning 6 videos with a 45 minute daily budget never puts more than 45 minutes on a day, except a single video longer than the budget.
+- Dragging an item to another day keeps it there after restarting.
+- An item not marked done yesterday appears today.
+- Opening the main window during a plan shows today's items above the library. With no plan running, it shows the "Plan these" button.
+
+### Phase 6: daily reminders
+
+**Outcome:** each day a notification tells you what's planned, even with the app window closed.
+
+**Prerequisites:** Phase 5.
+
+**Work:**
+
+- [ ] Menu bar icon. Closing the main window keeps the app running (FR-25).
+- [ ] Start at login.
+- [ ] Reminder time per plan, defaulting to 9:00 AM (FR-23).
+- [ ] Scheduler that checks each minute, shows a notification listing the day's items, and opens that day when clicked (FR-24).
+- [ ] Show missed reminders once on wake.
+
+**Acceptance checks:**
+
+- With the window closed, a reminder set two minutes ahead shows a notification on time.
+- Clicking the notification opens the app on that day's items.
+- After restarting the Mac, the app is running in the menu bar.
+- A reminder due while the Mac slept shows once after waking.
+
+### Phase 7: arrange plans with AI
+
+**Outcome:** you describe how you want a plan, and the app arranges it, still editable by dragging.
+
+**Prerequisites:** Phase 5. Decision gate D.
+
+**Decision gate D, Apple model arranging test:** give Apple's model 7 sample recipes with notes and the instruction "easy meals on weekdays, the long one on Sunday," with a schema requiring a day for each item. Run it 5 times. **Pass:** at least 4 of 5 answers include every item exactly once and follow the instruction. If it fails, record the result and decide between Gemini for this feature or dropping it from the first version.
+
+**Work:**
+
+- [ ] "Arrange with AI" button and instruction field on the plan.
+- [ ] Send items (ID, title, note, length) and the instruction with a schema. Apply valid answers (FR-20).
+- [ ] Validate answers: every item exactly once, real IDs, dates inside the plan. Fall back to the automatic spread otherwise.
+- [ ] Unit tests for answer validation.
+
+**Acceptance checks:**
+
+- The gate D example produces an arrangement that follows the instruction.
+- An invalid answer leaves the plan unchanged with a short message.
+- Items can still be dragged after the AI arranges them.
+
+### Phase 8: export and two-week trial
+
+**Outcome:** your library can be backed up, and you have real evidence about whether the app works.
+
+**Prerequisites:** Phases 1 to 6. Phase 7 if it passed its gate.
+
+**Work:**
+
+- [ ] Export the database and screenshots to a folder you choose (FR-26).
+- [ ] Check the non-functional targets in `docs/design.md` section 9: save window speed, search speed, idle memory, Gemini cost.
+- [ ] Use the app for two weeks instead of Messenger.
+
+**Acceptance checks:**
+
+- An exported folder contains the database and all screenshots, and copying it into a fresh install restores the library.
+- Idle memory in the menu bar is under 300 MB.
+- Gemini's usage page shows under $1 for the trial month at your real saving rate.
+- After two weeks, the success criteria in section 1 are answered yes or no, with notes.
+
+### Requirement traceability
+
+| Requirements | Phase |
+|---|---|
+| FR-1, FR-2, FR-3, FR-5 | 1 |
+| FR-4, FR-6, FR-7, FR-8, FR-9, FR-11 | 2 |
+| FR-10, FR-12 | 3 |
+| FR-13, FR-14, FR-15, FR-16 | 4 |
+| FR-17, FR-18, FR-19, FR-21, FR-22, FR-27 | 5 |
+| FR-23, FR-24, FR-25 | 6 |
+| FR-20 | 7 |
+| FR-26, non-functional requirements | 8 |
+
+FR-7 (platform detection) starts in Phase 1 from the domain and is completed in Phase 2.
+
+## 6. Dependencies, remaining uncertainties, and next step
+
+### Order
+
+Phase 1, then 2, then 3, then 4. Phase 5 can start after Phase 2. Phase 6 follows 5, and Phase 7 follows 5. Phase 8 comes last.
+
+### Work that can run in parallel
+
+- Decision gates A, B, and D can run any time before their phases, alongside Phase 1. Gate C was removed when the main screen was decided.
+- The Swift Vision helper in Phase 3 depends on nothing in the app and can be built during Phase 2.
+- Phase 5 can be built alongside Phases 3 and 4 once Phase 2 is done.
+
+**Shared contracts** that parallel work must agree on first: the database schema in `docs/design.md` section 11, the job step interface, and the IPC calls between the main process and windows.
+
+### Remaining uncertainties
+
+- What Facebook and Instagram links return (gate A).
+- How to get YouTube length and transcripts reliably (gate A).
+- Which Gemini models to use, and their limits (gate B).
+- Whether Apple's model arranges plans well enough (gate D).
+- Whether a plan actually gets you through your saves (the two-week trial in Phase 8).
+
+### Next step
+
+Start Phase 1 with `writing-plans`, and run gate A with 3 to 5 of your real saved links at the same time.
+
+## Changes
+
+- 2026-11-14: Brought in line with the approved design. Every decision in section 3 is now user-confirmed. The shortcut changed to Ctrl+Option+S. Gate C was removed, because the main screen was decided: today's plan strip above the library. Phase 5 adds the strip. Acceptance checks were added for data safety, key storage, privacy, and Gemini cost. Gates A and B got fallbacks, and FR-1, FR-2, and FR-7 got work items naming them. The riskiest assumption is now named in section 1.
