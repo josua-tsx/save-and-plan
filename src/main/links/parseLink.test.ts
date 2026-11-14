@@ -8,15 +8,13 @@ describe('parseLink', () => {
     expect(key('https://www.youtube.com/watch?v=abc123&utm_source=share&si=XYZ')).toBe(
       'https://youtube.com/watch?v=abc123'
     )
-    expect(
-      key('https://m.facebook.com/story.php?story_fbid=1&id=2&fbclid=AAA&mibextid=q')
-    ).toBe('https://facebook.com/story.php?id=2&story_fbid=1')
+    expect(key('https://m.facebook.com/story.php?story_fbid=1&id=2&fbclid=AAA&mibextid=q')).toBe(
+      'https://facebook.com/story.php?id=2&story_fbid=1'
+    )
   })
   test('treats link shapes of one post as the same', () => {
     expect(key('https://youtu.be/abc123?si=XYZ')).toBe('https://youtube.com/watch?v=abc123')
-    expect(key('http://Example.com/Path/?b=2&a=1#section')).toBe(
-      'https://example.com/Path?a=1&b=2'
-    )
+    expect(key('http://Example.com/Path/?b=2&a=1#section')).toBe('https://example.com/Path?a=1&b=2')
     expect(key('https://example.com/')).toBe('https://example.com/')
     expect(key('https://example.com:443/a')).toBe('https://example.com/a')
   })

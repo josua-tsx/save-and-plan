@@ -1,12 +1,5 @@
 export type Platform =
-  | 'youtube'
-  | 'facebook'
-  | 'instagram'
-  | 'tiktok'
-  | 'x'
-  | 'reddit'
-  | 'pinterest'
-  | 'other'
+  'youtube' | 'facebook' | 'instagram' | 'tiktok' | 'x' | 'reddit' | 'pinterest' | 'other'
 
 export interface Save {
   id: string
@@ -24,8 +17,7 @@ export interface Save {
 }
 
 export type CreateLinkResult =
-  | { ok: true; save: Save; duplicate: boolean }
-  | { ok: false; error: 'invalid_url' }
+  { ok: true; save: Save; duplicate: boolean } | { ok: false; error: 'invalid_url' }
 
 export interface ShortcutState {
   accelerator: string

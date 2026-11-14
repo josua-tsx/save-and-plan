@@ -28,7 +28,10 @@ export function registerIpc({
   ipcMain.handle(
     CHANNELS.savesCreateLink,
     (_event, input: { url: string; note: string }): CreateLinkResult => {
-      const result = saves.createLink({ url: String(input?.url ?? ''), note: String(input?.note ?? '') })
+      const result = saves.createLink({
+        url: String(input?.url ?? ''),
+        note: String(input?.note ?? '')
+      })
       if (!result.ok) return result
       saveWindow.hide()
       if (result.duplicate) mainWindow.show()
