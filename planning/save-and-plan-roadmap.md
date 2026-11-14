@@ -104,16 +104,17 @@ None. This is a new project with no code yet.
 
 **Work:**
 
-- [ ] Create the Electron, React, and TypeScript project with electron-vite in this repository.
-- [ ] Add SQLite with better-sqlite3 and create the `saves` table from the data model, with UUID IDs and timestamps.
-- [ ] Register the global shortcut, Ctrl+Option+S. On press, read the clipboard and open the save window (FR-1).
-- [ ] Build the save window: link field filled from the clipboard, note field, Enter saves, Escape closes (FR-2).
-- [ ] Normalize links and detect duplicates (FR-5).
-- [ ] Build the main window library: newest first, showing link, platform guessed from the domain, note, and date. Leave room at the top for the plan strip added in Phase 5.
-- [ ] Open the original link in the default browser on click.
-- [ ] Add pasting a link into the main window (FR-3).
-- [ ] Handle a shortcut that fails to register.
-- [ ] Unit tests for link normalization and platform detection.
+- [x] Create the Electron, React, and TypeScript project with electron-vite in this repository.
+- [x] Add SQLite with better-sqlite3 and create the `saves` table from the data model, with UUID IDs and timestamps.
+- [x] Register the global shortcut, Ctrl+Option+S. On press, read the clipboard and open the save window (FR-1).
+- [x] Build the save window: link field filled from the clipboard, note field, Enter saves, Escape closes (FR-2).
+- [x] Normalize links and detect duplicates (FR-5).
+- [x] Build the main window library: newest first, showing link, platform guessed from the domain, note, and date. Leave room at the top for the plan strip added in Phase 5.
+- [x] Open the original link in the default browser on click.
+- [x] Add pasting a link into the main window (FR-3).
+- [x] Handle a shortcut that fails to register.
+- [x] Unit tests for link normalization and platform detection.
+- [ ] Measure the save window's speed: the owner reported all hand checks passed on 2026-11-14, but no `save window shown in <n> ms` line was captured, so the 300 ms target has no recorded number yet.
 
 **Acceptance checks:**
 
@@ -135,7 +136,7 @@ None. This is a new project with no code yet.
 **Work:**
 
 - [ ] Add the `jobs` table and a background queue that runs steps in order, retries with increasing delays, and survives restarts (FR-6, FR-11).
-- [ ] Detect every platform in FR-7 from the link, replacing the Phase 1 guess (FR-7).
+- [x] Detect every platform in FR-7 from the link, replacing the Phase 1 guess (FR-7). Done in Phase 1.
 - [ ] Generic extractor: read a page's preview tags for title, description, image, and author (FR-8).
 - [ ] YouTube extractor: title, channel, thumbnail, length, and transcript when available, using the method chosen at gate A (FR-9).
 - [ ] Save thumbnails to the app's data folder.
@@ -328,3 +329,4 @@ Start Phase 1 with `writing-plans`, and run gate A with 3 to 5 of your real save
 ## Changes
 
 - 2026-11-14: Brought in line with the approved design. Every decision in section 3 is now user-confirmed. The shortcut changed to Ctrl+Option+S. Gate C was removed, because the main screen was decided: today's plan strip above the library. Phase 5 adds the strip. Acceptance checks were added for data safety, key storage, privacy, and Gemini cost. Gates A and B got fallbacks, and FR-1, FR-2, and FR-7 got work items naming them. The riskiest assumption is now named in section 1.
+- 2026-11-14: Phase 1 built. Platform detection for all of FR-7 shipped in Phase 1, so that Phase 2 item is ticked. `saves` gained a `normalized_url` column as the duplicate key. New saves are `ready` until Phase 2 adds processing, so Phase 2 must decide what to do with saves made before it. One Phase 1 item stays open: a recorded speed number for the save window.
