@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import type { CreateLinkResult, Platform, Save } from '@shared/types'
-import { parseLink } from '../links/parseLink'
+import { parseLink, type ParsedLink } from '../links/parseLink'
 import { detectPlatform } from '../links/platform'
 
 export interface SavesRepo {
@@ -67,31 +67,40 @@ export function createSavesRepo(
     return row ? toSave(row) : null
   }
 
+  function write(link: ParsedLink, note: string): CreateLinkResult {
+    const at = now().toISOString()
+
+    const existing = byNormalizedUrl.get(link.normalizedUrl)
+    if (existing) {
+      if (!existing.note && note) setNote.run(note, at, existing.id)
+      return { ok: true, save: get(existing.id)!, duplicate: true }
+    }
+
+    const id = randomUUID()
+    insert.run({
+      id,
+      url: link.url,
+      normalizedUrl: link.normalizedUrl,
+      platform: detectPlatform(link.url),
+      note,
+      at
+    })
+    return { ok: true, save: get(id)!, duplicate: false }
+  }
+
   return {
     get,
     list: () => all.all().map(toSave),
     createLink({ url, note }) {
       const link = parseLink(url)
       if (!link) return { ok: false, error: 'invalid_url' }
-      const trimmedNote = note.trim()
-      const at = now().toISOString()
-
-      const existing = byNormalizedUrl.get(link.normalizedUrl)
-      if (existing) {
-        if (!existing.note && trimmedNote) setNote.run(trimmedNote, at, existing.id)
-        return { ok: true, save: get(existing.id)!, duplicate: true }
+      try {
+        return write(link, note.trim())
+      } catch (error) {
+        // A full disk or locked file must reach the save window as a message, not a dead Enter key.
+        console.error('Saving a link failed', error)
+        return { ok: false, error: 'failed' }
       }
-
-      const id = randomUUID()
-      insert.run({
-        id,
-        url: link.url,
-        normalizedUrl: link.normalizedUrl,
-        platform: detectPlatform(link.url),
-        note: trimmedNote,
-        at
-      })
-      return { ok: true, save: get(id)!, duplicate: false }
     }
   }
 }

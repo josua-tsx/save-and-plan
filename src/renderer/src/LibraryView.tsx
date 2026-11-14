@@ -31,12 +31,15 @@ export function LibraryView(): React.JSX.Element {
   const rows = useRef(new Map<string, HTMLLIElement>())
 
   useEffect(() => {
-    const load = (): Promise<void> => window.api.saves.list().then(setSaves)
+    // The highlight is asked for after each load, not carried on the event, so it still
+    // arrives when this window was closed at the moment a duplicate was found.
+    async function load(): Promise<void> {
+      setSaves(await window.api.saves.list())
+      setHighlightId(await window.api.saves.takeHighlight())
+    }
     void load()
     void window.api.shortcut.get().then(setShortcut)
-    return window.api.saves.onChanged(({ highlightId: id }) => {
-      void load().then(() => setHighlightId(id))
-    })
+    return window.api.saves.onChanged(() => void load())
   }, [])
 
   useEffect(() => {

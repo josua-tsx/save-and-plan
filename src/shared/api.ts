@@ -6,7 +6,10 @@ export interface Api {
     list(): Promise<Save[]>
     createLink(input: { url: string; note: string }): Promise<CreateLinkResult>
     openOriginal(id: string): Promise<void>
-    onChanged(cb: (e: { highlightId: string | null }) => void): () => void
+    /** Fires after any save is created or found again. Reload, then call `takeHighlight`. */
+    onChanged(cb: () => void): () => void
+    /** The save to point out as "Already saved", if one is waiting. Returned once. */
+    takeHighlight(): Promise<string | null>
   }
   saveWindow: {
     onOpen(cb: (p: { url: string | null }) => void): () => void
@@ -25,6 +28,7 @@ export const CHANNELS = {
   savesCreateLink: 'saves:createLink',
   savesOpenOriginal: 'saves:openOriginal',
   savesChanged: 'saves:changed',
+  savesTakeHighlight: 'saves:takeHighlight',
   saveWindowOpen: 'saveWindow:open',
   saveWindowOpenWith: 'saveWindow:openWith',
   saveWindowClose: 'saveWindow:close',

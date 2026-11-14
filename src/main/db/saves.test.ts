@@ -64,3 +64,13 @@ test('stores a long note with emoji and line breaks unchanged', () => {
   if (!r.ok) throw new Error('expected ok')
   expect(repo.get(r.save.id)?.note).toBe(note)
 })
+
+test('reports a failed write instead of throwing', () => {
+  const db = openDatabase(':memory:')
+  const failing = createSavesRepo(db)
+  db.exec('DROP TABLE saves')
+  expect(failing.createLink({ url: 'https://example.com/a', note: '' })).toEqual({
+    ok: false,
+    error: 'failed'
+  })
+})

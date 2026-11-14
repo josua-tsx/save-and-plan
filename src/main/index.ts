@@ -4,6 +4,7 @@ import { optimizer } from '@electron-toolkit/utils'
 import { openDatabase } from './db/database'
 import { createSavesRepo } from './db/saves'
 import { createSettingsStore } from './db/settings'
+import { createHighlightSlot } from './highlight'
 import { registerIpc } from './ipc'
 import { extractUrl } from './links/extractUrl'
 import { createShortcutManager } from './shortcut'
@@ -57,6 +58,7 @@ if (!app.requestSingleInstanceLock()) {
       shortcuts,
       saveWindow,
       mainWindow: main,
+      highlight: createHighlightSlot(),
       onSaveWindowShown: () => {
         if (logTiming && pressedAt !== null) {
           console.log(`save window shown in ${Math.round(performance.now() - pressedAt)} ms`)

@@ -17,7 +17,7 @@ export interface Save {
 }
 
 export type CreateLinkResult =
-  { ok: true; save: Save; duplicate: boolean } | { ok: false; error: 'invalid_url' }
+  { ok: true; save: Save; duplicate: boolean } | { ok: false; error: 'invalid_url' | 'failed' }
 
 export interface ShortcutState {
   accelerator: string

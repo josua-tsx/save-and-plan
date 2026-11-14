@@ -2,6 +2,7 @@ import { ipcMain, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
 import type { CreateLinkResult, Save, ShortcutState } from '@shared/types'
 import type { SavesRepo } from './db/saves'
+import type { HighlightSlot } from './highlight'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
 import type { ShortcutManager } from './shortcut'
@@ -13,6 +14,7 @@ interface IpcDeps {
   shortcuts: ShortcutManager
   saveWindow: SaveWindow
   mainWindow: MainWindow
+  highlight: HighlightSlot
   onSaveWindowShown(): void
 }
 
@@ -21,9 +23,11 @@ export function registerIpc({
   shortcuts,
   saveWindow,
   mainWindow,
+  highlight,
   onSaveWindowShown
 }: IpcDeps): void {
   ipcMain.handle(CHANNELS.savesList, (): Save[] => saves.list())
+  ipcMain.handle(CHANNELS.savesTakeHighlight, (): string | null => highlight.take())
 
   ipcMain.handle(
     CHANNELS.savesCreateLink,
@@ -34,10 +38,11 @@ export function registerIpc({
       })
       if (!result.ok) return result
       saveWindow.hide()
-      if (result.duplicate) mainWindow.show()
-      mainWindow.send(CHANNELS.savesChanged, {
-        highlightId: result.duplicate ? result.save.id : null
-      })
+      if (result.duplicate) {
+        highlight.set(result.save.id)
+        mainWindow.show()
+      }
+      mainWindow.send(CHANNELS.savesChanged, undefined)
       return result
     }
   )

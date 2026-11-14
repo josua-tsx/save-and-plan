@@ -26,6 +26,16 @@ test('needs a modifier and a supported key', () => {
   expect(acceleratorFromKeyEvent(ev('AltLeft', { altKey: true }))).toBeNull()
   expect(acceleratorFromKeyEvent(ev('Space', { ctrlKey: true }))).toBeNull()
 })
+test('refuses combinations that would take over typing or standard commands', () => {
+  expect(acceleratorFromKeyEvent(ev('KeyA', { shiftKey: true }))).toBeNull()
+  for (const code of ['KeyQ', 'KeyW', 'KeyC', 'KeyV', 'KeyX', 'KeyA', 'KeyZ']) {
+    expect(acceleratorFromKeyEvent(ev(code, { metaKey: true }))).toBeNull()
+  }
+  expect(acceleratorFromKeyEvent(ev('KeyZ', { metaKey: true, shiftKey: true }))).toBeNull()
+  expect(acceleratorFromKeyEvent(ev('KeyC', { metaKey: true, ctrlKey: true }))).toBe(
+    'Control+Command+C'
+  )
+})
 test('formats for display', () => {
   expect(formatAccelerator('Control+Alt+S')).toBe('⌃⌥S')
   expect(formatAccelerator('Shift+Command+1')).toBe('⇧⌘1')

@@ -18,6 +18,22 @@ describe('parseLink', () => {
     expect(key('https://example.com/')).toBe('https://example.com/')
     expect(key('https://example.com:443/a')).toBe('https://example.com/a')
   })
+  test('treats YouTube link shapes of one video as the same', () => {
+    const video = 'https://youtube.com/watch?v=abc123'
+    expect(key('https://www.youtube.com/watch?v=abc123&list=PL1&index=3')).toBe(video)
+    expect(key('https://www.youtube.com/watch?v=abc123&pp=ygU')).toBe(video)
+    expect(key('https://www.youtube.com/shorts/abc123?feature=share')).toBe(video)
+    expect(key('https://www.youtube.com/live/abc123')).toBe(video)
+    expect(key('https://www.youtube.com/embed/abc123')).toBe(video)
+    expect(key('https://www.youtube.com/playlist?list=PL1')).toBe(
+      'https://youtube.com/playlist?list=PL1'
+    )
+  })
+  test('treats X and Reddit host variants as the same', () => {
+    expect(key('https://twitter.com/user/status/1')).toBe('https://x.com/user/status/1')
+    expect(key('https://mobile.twitter.com/user/status/1?s=20')).toBe('https://x.com/user/status/1')
+    expect(key('https://old.reddit.com/r/a/comments/b/')).toBe('https://reddit.com/r/a/comments/b')
+  })
   test('keeps the link as entered in url', () => {
     expect(parseLink('https://www.youtube.com/watch?v=abc123&utm_source=share')?.url).toBe(
       'https://www.youtube.com/watch?v=abc123&utm_source=share'

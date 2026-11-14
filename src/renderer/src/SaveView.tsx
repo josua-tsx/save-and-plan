@@ -4,7 +4,8 @@ import './save.css'
 export function SaveView(): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [note, setNote] = useState('')
-  const [invalid, setInvalid] = useState(false)
+  const [error, setError] = useState<'invalid_url' | 'failed' | null>(null)
+  const invalid = error === 'invalid_url'
   const linkRef = useRef<HTMLInputElement>(null)
   const noteRef = useRef<HTMLInputElement>(null)
   const saving = useRef(false)
@@ -14,7 +15,7 @@ export function SaveView(): React.JSX.Element {
       window.api.saveWindow.onOpen(({ url: clipboardUrl }) => {
         setUrl(clipboardUrl ?? '')
         setNote('')
-        setInvalid(false)
+        setError(null)
         requestAnimationFrame(() => {
           ;(clipboardUrl ? noteRef : linkRef).current?.focus()
           requestAnimationFrame(() => window.api.saveWindow.shown())
@@ -30,9 +31,11 @@ export function SaveView(): React.JSX.Element {
     try {
       const result = await window.api.saves.createLink({ url, note })
       if (!result.ok) {
-        setInvalid(true)
-        linkRef.current?.focus()
+        setError(result.error)
+        if (result.error === 'invalid_url') linkRef.current?.focus()
       }
+    } catch {
+      setError('failed')
     } finally {
       saving.current = false
     }
@@ -51,13 +54,13 @@ export function SaveView(): React.JSX.Element {
         className="save-field"
         aria-label="Link"
         aria-invalid={invalid}
-        aria-describedby={invalid ? 'save-error' : undefined}
+        aria-describedby={error ? 'save-error' : undefined}
         placeholder="Link"
         spellCheck={false}
         value={url}
         onChange={(event) => {
           setUrl(event.target.value)
-          setInvalid(false)
+          setError(null)
         }}
       />
       <input
@@ -68,9 +71,11 @@ export function SaveView(): React.JSX.Element {
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      <p className="save-hint" id="save-error" role={invalid ? 'alert' : undefined}>
-        {invalid ? (
-          <span className="save-error">Enter a valid link</span>
+      <p className="save-hint" id="save-error" role={error ? 'alert' : undefined}>
+        {error ? (
+          <span className="save-error">
+            {invalid ? 'Enter a valid link' : "Couldn't save. Try again."}
+          </span>
         ) : (
           'Enter to save · Esc to close'
         )}
