@@ -21,7 +21,6 @@
     "test": "npm rebuild better-sqlite3 && vitest run"
   },
   "dependencies": {
-    "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "better-sqlite3": "^13.1.1"
   },
