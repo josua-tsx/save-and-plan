@@ -12,6 +12,7 @@ import { createHighlightSlot } from './highlight'
 import { renderPage } from './extract/render'
 import { createExtractStep } from './extract/step'
 import { registerIpc } from './ipc'
+import { createKeywordSearch } from './search/keyword'
 import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
 import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
@@ -87,8 +88,10 @@ if (!app.requestSingleInstanceLock()) {
       onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
     })
 
+    const keyword = createKeywordSearch(db)
     registerIpc({
       saves,
+      search: (query) => keyword.search(query),
       mediaRoot,
       queue,
       shortcuts,

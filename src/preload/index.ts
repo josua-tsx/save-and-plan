@@ -10,6 +10,7 @@ function on<T>(channel: string, cb: (payload: T) => void): () => void {
 const api: Api = {
   saves: {
     list: () => ipcRenderer.invoke(CHANNELS.savesList),
+    search: (query) => ipcRenderer.invoke(CHANNELS.savesSearch, query),
     createLink: (input) => ipcRenderer.invoke(CHANNELS.savesCreateLink, input),
     createScreenshot: (input) => ipcRenderer.invoke(CHANNELS.savesCreateScreenshot, input),
     openOriginal: (id) => ipcRenderer.invoke(CHANNELS.savesOpenOriginal, id),

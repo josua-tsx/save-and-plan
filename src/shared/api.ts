@@ -4,6 +4,8 @@ import type { CreateSaveResult, Platform, Save, ShortcutState } from './types'
 export interface Api {
   saves: {
     list(): Promise<Save[]>
+    /** IDs of the saves matching what someone typed, best match first. */
+    search(query: string): Promise<string[]>
     createLink(input: { url: string; note: string }): Promise<CreateSaveResult>
     /** Saves an image, with the post's link when given. A known link gets the image attached. */
     createScreenshot(input: {
@@ -39,6 +41,7 @@ export interface Api {
 
 export const CHANNELS = {
   savesList: 'saves:list',
+  savesSearch: 'saves:search',
   savesCreateLink: 'saves:createLink',
   savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',

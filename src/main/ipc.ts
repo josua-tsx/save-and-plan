@@ -11,8 +11,11 @@ import type { ShortcutManager } from './shortcut'
 import type { MainWindow } from './windows/mainWindow'
 import type { SaveWindow } from './windows/saveWindow'
 
+const MAX_QUERY = 500
+
 interface IpcDeps {
   saves: SavesRepo
+  search(query: string): string[]
   mediaRoot: string
   queue: JobQueue
   shortcuts: ShortcutManager
@@ -24,6 +27,7 @@ interface IpcDeps {
 
 export function registerIpc({
   saves,
+  search,
   mediaRoot,
   queue,
   shortcuts,
@@ -44,6 +48,9 @@ export function registerIpc({
   }
 
   ipcMain.handle(CHANNELS.savesList, (): Save[] => saves.list())
+  ipcMain.handle(CHANNELS.savesSearch, (_event, query: unknown): string[] =>
+    typeof query === 'string' && query.length <= MAX_QUERY ? search(query) : []
+  )
   ipcMain.handle(CHANNELS.savesTakeHighlight, (): string | null => highlight.take())
 
   ipcMain.handle(
