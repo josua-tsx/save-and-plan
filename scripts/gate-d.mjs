@@ -228,7 +228,8 @@ try {
     const { status, text, content } = reply
     const ms = Date.now() - started
     if (status !== 200) {
-      console.log(`\nRun ${run}: HTTP ${status} in ${ms} ms: ${text.slice(0, 300)}`)
+      const detail = status === 429 ? text.replace(/\s+/g, ' ').slice(0, 1500) : text.slice(0, 300)
+      console.log(`\nRun ${run}: HTTP ${status} in ${ms} ms: ${detail}`)
       continue
     }
     let answer
