@@ -57,7 +57,8 @@ export function createReadTextStep({
     const path = image && resolveMediaPath(mediaRoot, image)
     if (!path) return 'done'
     const text = await readText(path)
-    if (text === null) return 'empty'
+    // An image Vision can't open won't open on Retry either.
+    if (text === null) return 'done'
     const trimmed = text.trim()
     if (trimmed) saves.applyExtraction(save.id, { extractedText: trimmed.slice(0, MAX_TEXT) })
     return 'done'

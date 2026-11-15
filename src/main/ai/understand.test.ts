@@ -92,22 +92,22 @@ describe('the understand step', () => {
     expect(saves.get(save.id)).toMatchObject({ summary: 'A quick pasta.', tags: ['pasta'] })
   })
 
-  test('a save with no text is empty and asks nothing', async () => {
+  test('a save with no text is done and asks nothing', async () => {
     const chat = vi.fn<Chat>()
-    expect(await createUnderstandStep({ chat, saves })(saveWith(''))).toBe('empty')
+    expect(await createUnderstandStep({ chat, saves })(saveWith(''))).toBe('done')
     expect(chat).not.toHaveBeenCalled()
   })
 
-  test('a refusal is empty', async () => {
+  test('a refusal is done, since asking again gives the same answer', async () => {
     const chat: Chat = async () => {
       throw new ModelRefusedError('guardrails')
     }
-    expect(await createUnderstandStep({ chat, saves })(saveWith('note'))).toBe('empty')
+    expect(await createUnderstandStep({ chat, saves })(saveWith('note'))).toBe('done')
   })
 
-  test('an empty answer is empty', async () => {
+  test('an empty answer is done', async () => {
     const chat: Chat = async () => '{"summary":"","tags":[]}'
-    expect(await createUnderstandStep({ chat, saves })(saveWith('note'))).toBe('empty')
+    expect(await createUnderstandStep({ chat, saves })(saveWith('note'))).toBe('done')
   })
 
   test('a chat failure propagates', async () => {

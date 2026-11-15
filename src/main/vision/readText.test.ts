@@ -88,8 +88,8 @@ describe('the read_text step', () => {
     expect(readText).not.toHaveBeenCalled()
   })
 
-  test('unreadable is empty', async () => {
-    expect(await stepWith(async () => null)(screenshotSave())).toBe('empty')
+  test('unreadable is done, since reading again gives the same result', async () => {
+    expect(await stepWith(async () => null)(screenshotSave())).toBe('done')
   })
 
   test('no text is done and stores nothing', async () => {

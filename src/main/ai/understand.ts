@@ -71,19 +71,20 @@ export function parseAnswer(content: string): { summary: string | null; tags: st
   return { summary, tags: tags.slice(0, MAX_TAGS) }
 }
 
+/** Nothing to summarize, a refusal, and a blank answer are `done`: Retry would get the same. */
 export function createUnderstandStep({ chat, saves }: { chat: Chat; saves: SavesRepo }): Step {
   return async (save) => {
     const request = buildRequest(save)
-    if (!request) return 'empty'
+    if (!request) return 'done'
     let content: string
     try {
       content = await chat(request)
     } catch (error) {
-      if (error instanceof ModelRefusedError) return 'empty'
+      if (error instanceof ModelRefusedError) return 'done'
       throw error
     }
     const { summary, tags } = parseAnswer(content)
-    if (!summary && tags.length === 0) return 'empty'
+    if (!summary && tags.length === 0) return 'done'
     saves.applyExtraction(save.id, {
       ...(summary && { summary }),
       ...(tags.length > 0 && { tags })
