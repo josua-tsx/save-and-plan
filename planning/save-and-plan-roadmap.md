@@ -133,12 +133,31 @@ None. This is a new project with no code yet.
 
 **Decision gate A, real link test:** take 3 to 5 real links you saved recently (Facebook, Instagram, YouTube, Pinterest) and record what each returns without logging in: title, description, image, author, and for YouTube, length and transcript. **Pass:** YouTube returns title, channel, thumbnail, and length for every test link. The results decide which extractors get built and how strongly the app suggests screenshots per platform. Facebook returning nothing does not fail the gate. It confirms screenshots carry that platform. **On a fail:** get a free YouTube Data API key and rerun the YouTube links. If length still fails, build Phase 2 without it, and time-based plans use the 15 minute estimate.
 
+**Gate A result, 2026-11-15: passed.** Tested without logging in, from the owner's Mac, on six real saves plus one public YouTube video.
+
+| Link | What came back |
+|---|---|
+| YouTube video | Title, channel, and thumbnail from the public oEmbed endpoint. Length from `lengthSeconds` on the watch page. Caption tracks are listed, but downloading them returns an empty body. |
+| YouTube home page (not a video) | Nothing video-specific. Handled by the generic extractor. |
+| Facebook photo post | With the user agent `Twitterbot/1.0`: title ("Rebengga - Ok lang yan…"), post text, and image. With a browser user agent: the post text only. |
+| Instagram reel | Redirects to the login page with any user agent. Nothing. |
+| Pinterest pin | Title, description, and image with either user agent. |
+| TikTok video | With `Twitterbot/1.0`: the account name inside the title ("TikTok · jeoleeverse") and the image. With a browser user agent: nothing. The oEmbed endpoint returned no title or author. |
+| Web page (marwieang.com) | Title from `<title>`, description. No image. |
+
+What this decides:
+
+- One generic extractor fetches every non-YouTube link once with `Twitterbot/1.0` and reads its preview tags. Facebook, Pinterest, and TikTok need no extractor of their own.
+- The YouTube extractor uses oEmbed and the watch page. No API key is needed.
+- Transcripts are not fetched in Phase 2. The only working method relies on YouTube's private player API, which breaks often. Revisit in Phase 3, where summaries use them.
+- Instagram saves end as partial, and the app strongly suggests a screenshot for them. Facebook saves usually fill in, so no suggestion.
+
 **Work:**
 
 - [ ] Add the `jobs` table and a background queue that runs steps in order, retries with increasing delays, and survives restarts (FR-6, FR-11).
 - [x] Detect every platform in FR-7 from the link, replacing the Phase 1 guess (FR-7). Done in Phase 1.
 - [ ] Generic extractor: read a page's preview tags for title, description, image, and author (FR-8).
-- [ ] YouTube extractor: title, channel, thumbnail, length, and transcript when available, using the method chosen at gate A (FR-9).
+- [ ] YouTube extractor: title, channel, thumbnail, and length through oEmbed and the watch page (FR-9). Transcripts move to Phase 3 (see the gate A result).
 - [ ] Save thumbnails to the app's data folder.
 - [ ] Show a processing state, then ready or partial, with a retry action for partial saves.
 - [ ] Screenshot saving: drag onto the main window or paste into the save window, with an optional link and note (FR-4).
@@ -166,6 +185,7 @@ None. This is a new project with no code yet.
 - [ ] Start `fm serve` from the app when needed and call it for summaries and tags (FR-12).
 - [ ] Gemini image descriptions for screenshots and thumbnails (FR-10).
 - [ ] Handle a missing key and an unavailable Apple model as described in the edge cases.
+- [ ] Decide how to get YouTube transcripts for summaries, or summarize from title and description only. Phase 2 does not fetch them (gate A).
 
 **Acceptance checks:**
 
@@ -330,3 +350,4 @@ Start Phase 1 with `writing-plans`, and run gate A with 3 to 5 of your real save
 
 - 2026-11-14: Brought in line with the approved design. Every decision in section 3 is now user-confirmed. The shortcut changed to Ctrl+Option+S. Gate C was removed, because the main screen was decided: today's plan strip above the library. Phase 5 adds the strip. Acceptance checks were added for data safety, key storage, privacy, and Gemini cost. Gates A and B got fallbacks, and FR-1, FR-2, and FR-7 got work items naming them. The riskiest assumption is now named in section 1.
 - 2026-11-14: Phase 1 built. Platform detection for all of FR-7 shipped in Phase 1, so that Phase 2 item is ticked. `saves` gained a `normalized_url` column as the duplicate key. New saves are `ready` until Phase 2 adds processing, so Phase 2 must decide what to do with saves made before it. One Phase 1 item stays open: a recorded speed number for the save window.
+- 2026-11-15: Gate A passed and its results are recorded under Phase 2. A `Twitterbot/1.0` user agent gets preview tags from Facebook and TikTok, so one generic extractor covers every non-YouTube platform. Instagram returns nothing without logging in. YouTube transcripts moved to Phase 3.
