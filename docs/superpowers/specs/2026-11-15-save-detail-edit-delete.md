@@ -45,6 +45,7 @@ Proposed during discovery and not rejected:
 - **D-3:** Back, Escape, and Cmd+[ return to where the owner came from, with the same filters, search text, and scroll position.
 - **D-4:** A save still processing shows what has arrived so far, and fills in as processing finishes, without a reload.
 - **D-5:** A save deleted while its page is open, for example from another window, sends the page back to the library.
+- **D-6:** Right-clicking a card shows a native menu: "Open original" for saves with a link, "Edit…", and "Delete…". Edit opens the detail page with the title selected. Delete asks as S-1 does. Added at the owner's request after the first build.
 
 ### Edit
 

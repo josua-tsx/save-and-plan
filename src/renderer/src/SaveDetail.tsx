@@ -14,6 +14,8 @@ const MAX_TITLE = 200
 
 interface Props {
   save: Save
+  /** Opens with the title focused and selected, as the card menu's Edit does. */
+  editTitle: boolean
   onOpenPlan(planId: string): void
 }
 
@@ -23,12 +25,14 @@ function EditableText({
   placeholder,
   multiline,
   label,
+  autoFocus = false,
   onCommit
 }: {
   value: string
   placeholder: string
   multiline: boolean
   label: string
+  autoFocus?: boolean
   onCommit(next: string): void
 }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null)
@@ -38,7 +42,11 @@ function EditableText({
     placeholder,
     spellCheck: multiline,
     value: draft ?? value,
-    onFocus: () => setDraft(value),
+    autoFocus,
+    onFocus: (event: React.FocusEvent<HTMLTextAreaElement>) => {
+      setDraft(value)
+      if (autoFocus) event.currentTarget.select()
+    },
     // A title stays one line even when a pasted title held line breaks.
     onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) =>
       setDraft(multiline ? event.target.value : event.target.value.replace(/\s*\n\s*/g, ' ')),
@@ -69,7 +77,7 @@ function EditableText({
   )
 }
 
-export function SaveDetail({ save, onOpenPlan }: Props): React.JSX.Element {
+export function SaveDetail({ save, editTitle, onOpenPlan }: Props): React.JSX.Element {
   const [plans, setPlans] = useState<{ id: string; name: string }[]>([])
   const [broken, setBroken] = useState<string | null>(null)
   const photo = photoOf(save)
@@ -111,6 +119,7 @@ export function SaveDetail({ save, onOpenPlan }: Props): React.JSX.Element {
 
       <EditableText
         label="Title"
+        autoFocus={editTitle}
         value={save.title ?? ''}
         placeholder={fallback}
         multiline={false}

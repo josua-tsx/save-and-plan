@@ -27,6 +27,7 @@ import type { Navigation, NavigationTarget } from './navigation'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
 import { menuTemplate } from './planMenu'
+import { saveMenuTemplate } from './saveMenu'
 import { saveScreenshot } from './screenshots'
 import type { ShortcutManager } from './shortcut'
 import type { MainWindow } from './windows/mainWindow'
@@ -152,15 +153,34 @@ export function registerIpc({
     }
   )
 
-  ipcMain.handle(CHANNELS.savesRemove, async (event, id: unknown): Promise<boolean> => {
-    const save = typeof id === 'string' ? saves.get(id) : null
-    if (!save) return false
+  async function removeSave(window: BrowserWindow | null, save: Save): Promise<boolean> {
     const inPlans = plans.ofSave(save.id).map((plan) => plan.name)
-    const window = BrowserWindow.fromWebContents(event.sender)
     if (!(await confirmDelete(window, deleteSaveCopy(saveName(save), inPlans)))) return false
     const removed = deleteSave({ saves, mediaRoot }, save.id)
     if (removed) mainWindow.send(CHANNELS.savesChanged, undefined)
     return removed
+  }
+
+  ipcMain.handle(CHANNELS.savesRemove, async (event, id: unknown): Promise<boolean> => {
+    const save = typeof id === 'string' ? saves.get(id) : null
+    return save ? removeSave(BrowserWindow.fromWebContents(event.sender), save) : false
+  })
+
+  ipcMain.handle(CHANNELS.savesCardMenu, (event, id: unknown): Promise<void> => {
+    const save = typeof id === 'string' ? saves.get(id) : null
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!save || !window) return Promise.resolve()
+    const template = saveMenuTemplate(
+      { hasLink: save.url !== null && parseLink(save.url) !== null },
+      {
+        openOriginal: () => void shell.openExternal(save.url!),
+        edit: () => event.sender.send(CHANNELS.savesEditRequested, save.id),
+        remove: () => void removeSave(window, save)
+      }
+    )
+    return new Promise((resolve) =>
+      Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
+    )
   })
 
   // Takes an id, never a URL, so a window cannot ask the system to open an arbitrary address.

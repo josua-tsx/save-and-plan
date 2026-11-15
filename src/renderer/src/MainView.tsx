@@ -26,8 +26,9 @@ type ListView =
   | { kind: 'today' }
   | { kind: 'week'; planId: string }
   | { kind: 'library'; platform: Platform | null }
-/** `scroll` is where the content area was, put back on Back. */
-type View = ListView | { kind: 'save'; saveId: string; back: ListView; scroll: number }
+/** `scroll` is where the content area was, put back on Back. `edit` starts in the title. */
+type View =
+  ListView | { kind: 'save'; saveId: string; back: ListView; scroll: number; edit: boolean }
 
 const DEFAULT_ACCELERATOR = 'Control+Alt+S'
 const MESSAGE_MS = 3000
@@ -214,10 +215,17 @@ export function MainView(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [sheetOpen])
 
-  function openSave(saveId: string): void {
-    if (view.kind === 'save') return
-    setView({ kind: 'save', saveId, back: view, scroll: content.current?.scrollTop ?? 0 })
+  function openSave(saveId: string, edit = false): void {
+    const scroll = content.current?.scrollTop ?? 0
+    setView((current) =>
+      current.kind === 'save'
+        ? { ...current, saveId, edit }
+        : { kind: 'save', saveId, back: current, scroll, edit }
+    )
   }
+
+  // Edit from a card's right-click menu, which main shows.
+  useEffect(() => window.api.saves.onEdit((id) => openSave(id, true)), [])
 
   function goBack(): void {
     if (view.kind !== 'save') return
@@ -408,8 +416,9 @@ export function MainView(): React.JSX.Element {
           ) : view.kind === 'save' ? (
             openSaveData && (
               <SaveDetail
-                key={openSaveData.id}
+                key={`${openSaveData.id}:${view.edit}`}
                 save={openSaveData}
+                editTitle={view.edit}
                 onOpenPlan={(planId) => setView({ kind: 'week', planId })}
               />
             )
@@ -474,6 +483,8 @@ export function MainView(): React.JSX.Element {
             onCreated={() => {
               setPlanning(null)
               setSelected([])
+              // "Plan these" set Not planned, which would now hide the saves just planned.
+              setStatus('any')
               setView({ kind: 'today' })
             }}
           />

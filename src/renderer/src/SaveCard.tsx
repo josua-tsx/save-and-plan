@@ -45,7 +45,13 @@ export function SaveCard({
   if (highlighted) meta.push('Already saved')
 
   return (
-    <article className={highlighted || selected ? 'card card-selected' : 'card'}>
+    <article
+      className={highlighted || selected ? 'card card-selected' : 'card'}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        void window.api.saves.cardMenu(save.id)
+      }}
+    >
       <button
         ref={cardRef}
         type="button"

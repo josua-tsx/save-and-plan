@@ -32,6 +32,9 @@ export interface Api {
     edit(id: string, change: { title?: string; note?: string }): Promise<Save | null>
     /** Asks first in a native dialog. True once the save and its images are gone. */
     remove(id: string): Promise<boolean>
+    /** The card's right-click menu. Edit arrives through `onEdit`. Resolves when the menu closes. */
+    cardMenu(id: string): Promise<void>
+    onEdit(cb: (id: string) => void): () => void
     /** Fires after any save is created or found again. Reload, then call `takeHighlight`. */
     onChanged(cb: () => void): () => void
     /** The save to point out as "Already saved", if one is waiting. Returned once. */
@@ -116,6 +119,8 @@ export const CHANNELS = {
   savesRetry: 'saves:retry',
   savesEdit: 'saves:edit',
   savesRemove: 'saves:remove',
+  savesCardMenu: 'saves:cardMenu',
+  savesEditRequested: 'saves:editRequested',
   savesChanged: 'saves:changed',
   savesTakeHighlight: 'saves:takeHighlight',
   saveWindowOpen: 'saveWindow:open',
