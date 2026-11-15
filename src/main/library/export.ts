@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs'
-import { cp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
-import { join, relative, resolve, isAbsolute } from 'node:path'
+import { existsSync, realpathSync } from 'node:fs'
+import { copyFile, cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, relative, isAbsolute } from 'node:path'
 import Database from 'better-sqlite3'
 import { dayLabel, localDay } from '@shared/days'
 import { localTime } from '@shared/times'
@@ -21,7 +22,8 @@ To restore it on a Mac:
 }
 
 function isInside(folder: string, root: string): boolean {
-  const path = relative(resolve(root), resolve(folder))
+  // Real paths, so a symlink into the data folder is caught too.
+  const path = relative(realpathSync(root), realpathSync(folder))
   return path === '' || (!path.startsWith('..') && !isAbsolute(path))
 }
 
@@ -48,29 +50,37 @@ export async function exportLibrary(deps: {
   }
   const folder = freeName(destination, now)
   const partial = `${folder}.partial`
+  // The copy holds the key until it's scrubbed, so that happens here and never in the
+  // destination, which may be a synced folder.
+  const scratch = await mkdtemp(join(tmpdir(), 'sap-export-'))
   await mkdir(partial)
   try {
-    const copyPath = join(partial, 'library.db')
+    const copyPath = join(scratch, 'library.db')
     db.prepare('VACUUM INTO ?').run(copyPath)
     const copy = new Database(copyPath)
     try {
+      copy.pragma('secure_delete = ON')
       copy
         .prepare(`DELETE FROM settings WHERE key IN (${KEY_SETTINGS.map(() => '?').join(', ')})`)
         .run(...KEY_SETTINGS)
-      // Clears the deleted key's bytes from free pages.
       copy.exec('VACUUM')
     } finally {
       copy.close()
     }
+    await copyFile(copyPath, join(partial, 'library.db'))
     for (const name of IMAGE_FOLDERS) {
       const source = join(mediaRoot, name)
-      if (existsSync(source)) await cp(source, join(partial, name), { recursive: true })
+      if (existsSync(source)) {
+        await cp(source, join(partial, name), { recursive: true, dereference: true })
+      }
     }
     await writeFile(join(partial, 'README.txt'), readme(now))
     await rename(partial, folder)
     return folder
   } catch (error) {
-    await rm(partial, { recursive: true, force: true })
+    await rm(partial, { recursive: true, force: true }).catch(() => {})
     throw error
+  } finally {
+    await rm(scratch, { recursive: true, force: true }).catch(() => {})
   }
 }

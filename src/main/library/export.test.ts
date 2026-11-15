@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -137,6 +138,14 @@ describe('exportLibrary', () => {
     await expect(run(NOW, inside)).rejects.toThrow("inside the app's data folder")
     await expect(run(NOW, mediaRoot)).rejects.toThrow("inside the app's data folder")
     expect(readdirSync(inside)).toEqual(['a.png'])
+  })
+
+  it('refuses a symlink into the data folder', async () => {
+    library()
+    const link = join(destination, 'shortcut')
+    symlinkSync(mediaRoot, link)
+    await expect(run(NOW, link)).rejects.toThrow("inside the app's data folder")
+    expect(readdirSync(destination)).toEqual(['shortcut'])
   })
 
   it('a failed copy leaves no export folder', async () => {
