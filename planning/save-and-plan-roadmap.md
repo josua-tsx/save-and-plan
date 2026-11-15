@@ -114,7 +114,7 @@ None. This is a new project with no code yet.
 - [x] Add pasting a link into the main window (FR-3).
 - [x] Handle a shortcut that fails to register.
 - [x] Unit tests for link normalization and platform detection.
-- [ ] Measure the save window's speed: the owner reported all hand checks passed on 2026-11-14, but no `save window shown in <n> ms` line was captured, so the 300 ms target has no recorded number yet.
+- [x] Measure the save window's speed. On 2026-11-15 the installed app logged 58, 17, 29, 22, 21 and 19 ms, all under 300 ms.
 
 **Acceptance checks:**
 
@@ -320,9 +320,17 @@ What this decides:
 
 **Work:**
 
-- [ ] Export the database and screenshots to a folder you choose (FR-26).
-- [ ] Check the non-functional targets in `docs/design.md` section 9: save window speed, search speed, idle memory, Gemini cost.
-- [ ] Use the app for two weeks instead of Messenger.
+- [x] Export the database and screenshots to a folder you choose (FR-26).
+- [x] Check the non-functional targets in `docs/design.md` section 9: save window speed, search speed, idle memory, Gemini cost.
+- [ ] Use the app for two weeks instead of Messenger. Started 2026-11-15, ends 2026-11-29.
+
+**Result, 2026-11-15:** export and targets accepted.
+- **Export:** "Export library…" in the menu bar writes `Save and Plan export <date> <time>` to the folder you pick. The folder holds `library.db`, `screenshots/`, `thumbnails/`, and a `README.txt` with the restore steps. The Gemini key is left out, because it's encrypted with this Mac's Keychain. A dev export held all 20 saves and 23 images with no key rows, and the owner exported the real library from the installed app. A unit test restores an export into an empty folder and finds every save, plan item, and image.
+- **Save window:** 17 to 58 ms over 6 presses in the installed app. Target: 300 ms.
+- **Search:** over 5,000 saves, the keyword search must finish within 100 ms and the embedding ranking within 200 ms. Phase 4 measured the ranking at about 25 ms. Target: 500 ms. The installed app has no Gemini key yet, so its searches used keywords and logged no ranking time.
+- **Idle memory:** 235 MB footprint across 6 processes with the main window closed, measured with `node scripts/memory.mjs`. Resident size read 224 to 391 MB, because it counts the shared Electron framework once per process. Footprint is what Activity Monitor shows. Target: 300 MB.
+- **Gemini cost:** $0 on the free tier. The key's busiest day was 2026-11-14 (UTC-8), with 298 requests, mostly gate D probes and dev testing. About 35 of them hit the free tier's 429 limit.
+- **Install:** the installed app ran migration 8 on the real library at first launch. The library was backed up beforehand to `~/Desktop/Save and Plan backup 2026-11-15`.
 
 **Acceptance checks:**
 

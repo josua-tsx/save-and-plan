@@ -5,6 +5,7 @@ import { shouldOfferLogin, trayTemplate } from './appShell'
 const act = {
   open: () => {},
   saveLink: () => {},
+  exportLibrary: () => {},
   openToday: () => {},
   toggleLogin: () => {},
   quit: () => {}
@@ -20,6 +21,7 @@ describe('menu bar menu', () => {
     expect(labels(2)).toEqual([
       'Open Save and Plan',
       'Save a link…',
+      'Export library…',
       '-',
       'Today: 2 left',
       '-',
@@ -31,6 +33,7 @@ describe('menu bar menu', () => {
     expect(labels(null)).toEqual([
       'Open Save and Plan',
       'Save a link…',
+      'Export library…',
       '-',
       'Open at login',
       '-',
@@ -55,7 +58,7 @@ describe('menu bar menu', () => {
     for (const item of trayTemplate({ left: 1, openAtLogin: false, canSetLogin: true }, record)) {
       item.click?.({} as never, undefined, {} as never)
     }
-    expect(ran).toEqual(['open', 'saveLink', 'openToday', 'toggleLogin', 'quit'])
+    expect(ran).toEqual(['open', 'saveLink', 'exportLibrary', 'openToday', 'toggleLogin', 'quit'])
   })
 })
 
