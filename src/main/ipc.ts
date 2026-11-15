@@ -3,6 +3,7 @@ import { CHANNELS } from '@shared/api'
 import { localDay } from '@shared/days'
 import { localTime } from '@shared/times'
 import type {
+  ArrangeResult,
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
@@ -15,6 +16,7 @@ import type {
 } from '@shared/types'
 import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
+import { MAX_INSTRUCTION, type Arranger } from './ai/arrange'
 import { KeyError, type KeyStore } from './ai/keyStore'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
@@ -34,6 +36,7 @@ const MAX_PLAN_SAVES = 500
 interface IpcDeps {
   saves: SavesRepo
   plans: PlansRepo
+  arranger: Arranger
   search(query: string): Promise<string[]>
   mediaRoot: string
   queue: JobQueue
@@ -52,6 +55,7 @@ const MAX_KEY = 512
 export function registerIpc({
   saves,
   plans,
+  arranger,
   search,
   mediaRoot,
   queue,
@@ -188,6 +192,27 @@ export function registerIpc({
   )
   ipcMain.handle(CHANNELS.plansSetReminder, (_event, planId: string, time: string): boolean =>
     changed(plans.setReminder(String(planId), String(time), localTime(new Date())))
+  )
+
+  ipcMain.handle(
+    CHANNELS.plansArrange,
+    async (_event, planId: unknown, instruction: unknown): Promise<ArrangeResult> => {
+      if (typeof planId !== 'string' || typeof instruction !== 'string') {
+        return { ok: false, error: 'invalid' }
+      }
+      if (instruction.length > MAX_INSTRUCTION) return { ok: false, error: 'invalid' }
+      const result = await arranger.arrange(planId, instruction)
+      changed(result.ok)
+      return result
+    }
+  )
+  ipcMain.on(CHANNELS.plansStopArrange, (_event, planId: unknown) => {
+    if (typeof planId === 'string') arranger.stop(planId)
+  })
+  ipcMain.handle(
+    CHANNELS.plansUndoArrange,
+    (_event, planId: unknown): boolean =>
+      typeof planId === 'string' && changed(arranger.undo(planId))
   )
 
   ipcMain.handle(CHANNELS.plansItemMenu, (event, itemId: string): Promise<void> => {

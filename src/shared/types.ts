@@ -73,6 +73,16 @@ export interface PlanDays {
   days: PlanDay[]
 }
 
+export interface Placement {
+  itemId: string
+  day: string
+}
+
+export type ArrangeError =
+  'no_key' | 'key_rejected' | 'busy' | 'offline' | 'invalid' | 'nothing' | 'too_many' | 'stopped'
+
+export type ArrangeResult = { ok: true } | { ok: false; error: ArrangeError }
+
 export interface CreatePlanInput {
   name: string
   startDay: string

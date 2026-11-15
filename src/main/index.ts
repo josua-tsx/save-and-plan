@@ -17,6 +17,7 @@ import { localTime } from '@shared/times'
 import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
 import trayIconPath from '../../resources/trayTemplate.png?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
+import { createArranger } from './ai/arrange'
 import { createDescribeStep } from './ai/describe'
 import { createEmbedStep } from './ai/embed'
 import { createKeyStore } from './ai/keyStore'
@@ -240,6 +241,12 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc({
       saves,
       plans,
+      arranger: createArranger({
+        keys,
+        fetch: globalThis.fetch,
+        plans,
+        today: () => localDay(new Date())
+      }),
       search: (query) => search.search(query),
       mediaRoot,
       queue,

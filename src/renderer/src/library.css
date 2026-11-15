@@ -1419,7 +1419,121 @@ img.sidebar-thumb {
   color: var(--label2);
 }
 
+/* Arrange with AI */
+
+.week-board {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.week-column-glow {
+  position: relative;
+}
+
+.week-column-glow::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--r-lg);
+  box-shadow:
+    0 0 0 1.5px rgba(0, 122, 255, 0.7),
+    0 0 22px 3px rgba(0, 122, 255, 0.35),
+    inset 0 0 26px rgba(0, 122, 255, 0.16);
+  pointer-events: none;
+  animation: arrange-breathe 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes arrange-breathe {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.week-shelf-status {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+.arrange-pill {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--frost-bar);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--shadow-float);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.arrange-pill .icon {
+  color: var(--accent);
+}
+
+.arrange-pill-open {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  height: auto;
+  padding: 0 6px 0 14px;
+  border-radius: var(--r-xl);
+}
+
+.arrange-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+}
+
+.arrange-field {
+  width: 330px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  outline: none;
+}
+
+.arrange-button {
+  width: 72px;
+  height: 32px;
+  padding: 0;
+}
+
+.arrange-message {
+  max-width: 460px;
+  padding: 0 0 10px 24px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--label2);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .week-column-glow::after {
+    box-shadow: 0 0 0 1.5px rgba(0, 122, 255, 0.7);
+    animation: none;
+  }
+
+  .arrange-pill {
+    backdrop-filter: none;
+  }
+
   .week-slide-next,
   .week-slide-prev {
     animation: none;

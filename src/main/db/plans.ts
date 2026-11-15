@@ -6,6 +6,7 @@ import { isTime } from '@shared/times'
 import type {
   CreatePlanInput,
   CreatePlanResult,
+  Placement,
   Plan,
   PlanDay,
   PlanDays,
@@ -34,6 +35,13 @@ export interface PlansRepo {
   add(planId: string, saveId: string, day: string, index: number, today: string): boolean
   remove(itemId: string): boolean
   planOf(itemId: string): string | null
+  /** Every unfinished item in day then position order. */
+  placements(planId: string): Placement[]
+  /**
+   * All or nothing: refuses unknown, done, repeated, or other-plan items, and days that are past
+   * or after the end day. Each day keeps its done items first, then the placed ones in order.
+   */
+  arrange(planId: string, placements: Placement[], today: string): boolean
   /** Clears today's shown mark when the new time is still ahead, so it fires today. */
   setReminder(planId: string, time: string, nowTime: string): boolean
   markReminded(planId: string, today: string): void
@@ -191,6 +199,37 @@ export function createPlansRepo(
     return true
   })
 
+  const arrange = db.transaction(
+    (planId: string, placements: Placement[], today: string): boolean => {
+      const plan = planById.get(planId)
+      if (!plan) return false
+      const seen = new Set<string>()
+      for (const { itemId, day } of placements) {
+        const item = itemById.get(itemId)
+        if (!item || item.plan_id !== planId || item.done || seen.has(itemId)) return false
+        if (!placeable(plan, day, today) || day > plan.end_day) return false
+        seen.add(itemId)
+      }
+      const touched = new Set<string>()
+      for (const { itemId } of placements) touched.add(itemById.get(itemId)!.day)
+      const placed = new Map<string, string[]>()
+      for (const { itemId, day } of placements) {
+        touched.add(day)
+        placed.set(day, [...(placed.get(day) ?? []), itemId])
+      }
+      for (const day of touched) {
+        const stay = planItems
+          .all(planId)
+          .filter((row) => row.day === day && !seen.has(row.id))
+          .sort((a, b) => b.done - a.done)
+        ;[...stay.map((row) => row.id), ...(placed.get(day) ?? [])].forEach((id, i) =>
+          placeItem.run(day, i, id)
+        )
+      }
+      return true
+    }
+  )
+
   const allPlans = db.prepare<[], PlanRow>('SELECT * FROM plans ORDER BY created_at, rowid')
   const setTime = db.prepare(
     `UPDATE plans SET reminder_time = ?, updated_at = ?,
@@ -326,6 +365,12 @@ export function createPlansRepo(
     add,
     remove,
     planOf: (itemId) => itemById.get(itemId)?.plan_id ?? null,
+    placements: (planId) =>
+      planItems
+        .all(planId)
+        .filter((row) => !row.done)
+        .map((row) => ({ itemId: row.id, day: row.day })),
+    arrange,
     setReminder(planId, time, nowTime) {
       if (!isTime(time)) return false
       const ahead = time > nowTime ? 1 : 0

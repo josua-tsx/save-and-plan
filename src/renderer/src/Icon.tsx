@@ -11,7 +11,8 @@ const PATHS = {
   gear: 'M8 10.2A2.2 2.2 0 1 0 8 5.8a2.2 2.2 0 0 0 0 4.4zM8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4',
   chevronLeft: 'M10 3 5 8l5 5',
   chevronRight: 'M6 3l5 5-5 5',
-  magnifyingglass: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6 14 14'
+  magnifyingglass: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6 14 14',
+  xmark: 'M4 4l8 8M12 4l-8 8'
 }
 
 export type IconName = keyof typeof PATHS

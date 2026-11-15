@@ -293,12 +293,18 @@ What this decides:
 
 **Decision gate D, Apple model arranging test:** give Apple's model 7 sample recipes with notes and the instruction "easy meals on weekdays, the long one on Sunday," with a schema requiring a day for each item. Run it 5 times. **Pass:** at least 4 of 5 answers include every item exactly once and follow the instruction. If it fails, record the result and decide between Gemini for this feature or dropping it from the first version.
 
+**Gate D result, 2026-11-15:** fail. `scripts/gate-d.mjs` sends the 7 recipes through `fm serve` with a schema that has one required field per recipe, each limited to the plan's 7 dates, so every answer holds each item exactly once on a real day. The roadmap's example passed 5 of 5, but all five answers were the same and followed the listed order. With the recipes shuffled on each run, it passed 0 of 5, because the model gives days in the schema's field order and ignores the recipes. With the fields shuffled to match the list, it passed 2 of 5. Asking for "easy" or "long" before each day passed 1 of 5. Answers took 2 to 5 s. The model mostly labeled the long recipes correctly when asked, then still placed them by position.
+
+**Gate D with Gemini, 2026-11-15:** pass with `gemini-2.5-flash`, 5 of 5 with the recipes shuffled on each run. The answers varied, and every one put the short ribs on Sunday, the lasagna on Saturday, and only meals of 30 minutes or less on weekdays. Each took about 5.5 s. `gemini-3.5-flash` passed the 2 runs that got through and then hit the free tier's limit for text models: 5 requests a minute and 20 a day, a limit image descriptions use too. Embedding models can't arrange, since they return numbers and no text.
+
 **Work:**
 
-- [ ] "Arrange with AI" button and instruction field on the plan.
-- [ ] Send items (ID, title, note, length) and the instruction with a schema. Apply valid answers (FR-20).
-- [ ] Validate answers: every item exactly once, real IDs, dates inside the plan. Fall back to the automatic spread otherwise.
-- [ ] Unit tests for answer validation.
+- [x] "Arrange with AI" button and instruction field on the plan.
+- [x] Send items (title, note, length) and the instruction with a schema. Apply valid answers (FR-20).
+- [x] Validate answers: every item exactly once, real IDs, dates inside the plan. Leave the plan unchanged otherwise.
+- [x] Unit tests for answer validation.
+
+**Result, 2026-11-15:** accepted in the dev app. The pill on the week view sends the plan's unfinished items to `gemini-2.5-flash` under short keys, so Gemini never sees an ID or URL. With 5 saves and "short ones on weekdays, the long one on Sunday," the long video landed on Sunday. A card dragged afterward moved, and Undo put every item back. With Wi-Fi off the plan stayed the same and "Couldn't reach Gemini" showed. Stop cancels a running request without changing the plan.
 
 **Acceptance checks:**
 
@@ -359,7 +365,6 @@ Phase 1, then 2, then 3, then 4. Phase 5 can start after Phase 2. Phase 6 follow
 - What Facebook and Instagram links return (gate A).
 - How to get YouTube length and transcripts reliably (gate A).
 - Which Gemini models to use, and their limits (gate B).
-- Whether Apple's model arranges plans well enough (gate D).
 - Whether a plan actually gets you through your saves (the two-week trial in Phase 8).
 
 ### Next step

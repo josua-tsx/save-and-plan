@@ -36,7 +36,11 @@ const api: Api = {
       ipcRenderer.invoke(CHANNELS.plansAdd, planId, saveId, day, index),
     remove: (itemId) => ipcRenderer.invoke(CHANNELS.plansRemove, itemId),
     itemMenu: (itemId) => ipcRenderer.invoke(CHANNELS.plansItemMenu, itemId),
-    setReminder: (planId, time) => ipcRenderer.invoke(CHANNELS.plansSetReminder, planId, time)
+    setReminder: (planId, time) => ipcRenderer.invoke(CHANNELS.plansSetReminder, planId, time),
+    arrange: (planId, instruction) =>
+      ipcRenderer.invoke(CHANNELS.plansArrange, planId, instruction),
+    stopArrange: (planId) => ipcRenderer.send(CHANNELS.plansStopArrange, planId),
+    undoArrange: (planId) => ipcRenderer.invoke(CHANNELS.plansUndoArrange, planId)
   },
   shortcut: {
     get: () => ipcRenderer.invoke(CHANNELS.shortcutGet),

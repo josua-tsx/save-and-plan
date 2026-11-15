@@ -39,6 +39,12 @@ export function weekdayShort(day: string): string {
   return WEEKDAYS[toDate(day).getDay()]
 }
 
+const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+export function weekdayLong(day: string): string {
+  return WEEKDAYS_LONG[toDate(day).getDay()]
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** "Sun, Nov 15" */
