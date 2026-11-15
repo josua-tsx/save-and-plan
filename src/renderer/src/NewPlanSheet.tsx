@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { addDays, daysBetween, localDay, weekdayShort } from '@shared/days'
 import type { Save } from '@shared/types'
-import { displayUrl, mediaUrl, photoOf } from './lib/format'
-import { overflowNote, previewDays } from './lib/planCopy'
+import { mediaUrl, photoOf } from './lib/format'
+import { overflowNote, previewDays, saveName } from './lib/planCopy'
 
 interface Props {
   saves: Save[]
@@ -15,9 +15,6 @@ const MAX_DAYS = 60
 const MIN_MINUTES = 5
 const MAX_MINUTES = 600
 const DEFAULT_MINUTES = 45
-
-const nameOf = (save: Save): string =>
-  save.title ?? save.caption ?? save.summary ?? (save.url ? displayUrl(save.url) : 'Screenshot')
 
 export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.Element {
   const today = localDay(new Date())
@@ -184,7 +181,7 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
                     <span className="preview-thumb" />
                   )}
                   <span className="preview-name">
-                    {day.saves.length ? day.saves.map(nameOf).join(', ') : 'Nothing'}
+                    {day.saves.length ? day.saves.map(saveName).join(', ') : 'Nothing'}
                   </span>
                   {budget !== null && (
                     <span className="preview-bar">

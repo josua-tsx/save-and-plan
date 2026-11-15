@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import type { Save } from '@shared/types'
+import type { Save, TodayPlan } from '@shared/types'
 import { spreadByCount, spreadByTime } from '@shared/spread'
-import { formatMinutes, overflowNote, previewDays } from './planCopy'
+import {
+  formatMinutes,
+  leftLabel,
+  overflowNote,
+  previewDays,
+  progressLabel,
+  rolledTag
+} from './planCopy'
 
 function save(id: string, durationSeconds: number | null = null): Save {
   return {
@@ -27,6 +34,68 @@ function save(id: string, durationSeconds: number | null = null): Save {
     updatedAt: '2026-11-15T00:00:00.000Z'
   }
 }
+
+function todayPlan(dailyMinutes: number | null, items: [number, boolean][]): TodayPlan {
+  return {
+    plan: {
+      id: 'p',
+      name: 'Week',
+      startDay: '2026-11-13',
+      endDay: '2026-11-19',
+      dailyMinutes,
+      createdAt: 'x'
+    },
+    dayNumber: 3,
+    dayCount: 7,
+    items: items.map(([minutes, done], i) => ({
+      id: String(i),
+      save: save(String(i)),
+      done,
+      minutes,
+      guessed: false,
+      rolledFrom: null
+    }))
+  }
+}
+
+describe('today copy', () => {
+  it('progress reads as minutes with a budget', () => {
+    expect(
+      progressLabel(
+        todayPlan(45, [
+          [20, true],
+          [10, true],
+          [10, false]
+        ])
+      )
+    ).toEqual({ headline: '30 of 45 min', detail: '15 min left today', fill: 30 / 45 })
+  })
+
+  it('progress reads as a count without one', () => {
+    expect(
+      progressLabel(
+        todayPlan(null, [
+          [15, true],
+          [15, true],
+          [15, false]
+        ])
+      )
+    ).toEqual({ headline: '2 of 3 done', detail: 'day 3 of 7', fill: 2 / 3 })
+  })
+
+  it('a finished day says done for today', () => {
+    expect(progressLabel(todayPlan(45, [[20, true]])).detail).toBe('done for today')
+    expect(progressLabel(todayPlan(null, [[20, true]])).detail).toBe('done for today')
+    expect(progressLabel(todayPlan(30, [[50, true]])).fill).toBe(1)
+    expect(leftLabel(1)).toBe('1 left')
+    expect(leftLabel(0)).toBe('done for today')
+  })
+
+  it('rolled items name their first weekday', () => {
+    expect(rolledTag('2026-11-13')).toBe('from Fri')
+    expect(rolledTag(null)).toBeNull()
+  })
+})
 
 describe('sheet copy', () => {
   it('minutes read as the design copy says', () => {

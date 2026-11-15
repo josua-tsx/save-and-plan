@@ -870,3 +870,265 @@ img.sidebar-thumb {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Sidebar footer */
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.sidebar-footer .sidebar-row {
+  flex: 0 0 30px;
+  color: var(--label2);
+}
+
+.sidebar-footer .sidebar-row .icon {
+  color: var(--label2);
+}
+
+/* Today */
+
+.today {
+  width: 720px;
+  max-width: calc(100% - 64px);
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+
+.today-date {
+  margin-bottom: 2px;
+  font-size: 13px;
+  color: var(--label2);
+}
+
+.today .page-title {
+  margin-bottom: 24px;
+}
+
+.today-plan {
+  margin-bottom: 32px;
+}
+
+.today-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--label2);
+}
+
+.budget {
+  margin-bottom: 12px;
+}
+
+.budget-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.budget-headline {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.budget-detail {
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.budget-plan {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.budget-track {
+  height: 8px;
+  border-radius: var(--r-xs);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.budget-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 250ms var(--ease-out);
+}
+
+.today-rows {
+  padding: 0;
+  list-style: none;
+}
+
+.today-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.today-row:first-child {
+  border-top: 0;
+}
+
+.today-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.today-thumb {
+  flex: none;
+  width: 76px;
+  height: 48px;
+  border-radius: var(--r-md);
+  background: var(--tile);
+  object-fit: cover;
+}
+
+.today-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.today-title,
+.today-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.today-note {
+  font-size: 13px;
+  color: var(--label2);
+}
+
+.today-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: var(--selection);
+  font-size: 11px;
+  color: var(--label2);
+}
+
+.today-minutes {
+  flex: 0 0 84px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.today-row-done .today-title {
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.today-row-done .today-title,
+.today-row-done .today-note {
+  color: var(--label2);
+}
+
+.today-row-done .today-thumb {
+  opacity: 0.55;
+}
+
+.checkbox {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--ring);
+  border-radius: 50%;
+  background: none;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+
+.checkbox:active {
+  transform: scale(0.96);
+}
+
+.checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.checkbox svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+}
+
+.checkbox[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.checkbox[aria-checked='true'] svg {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 180ms ease-out;
+}
+
+/* Home's Today bar */
+
+.today-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 46px;
+  padding: 0 32px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--label2);
+  text-align: left;
+}
+
+.today-bar-open:hover {
+  color: var(--label);
+}
+
+.today-bar-button {
+  height: 28px;
+  padding: 0 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .budget-fill,
+  .checkbox,
+  .checkbox[aria-checked='true'] svg {
+    transition: none;
+  }
+
+  .checkbox:active {
+    transform: none;
+  }
+}

@@ -1,11 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import type { Platform, Save, ShortcutState } from '@shared/types'
+import { localDay } from '@shared/days'
+import type { Platform, Save, ShortcutState, TodayView as TodayData } from '@shared/types'
 import { HomeView } from './HomeView'
 import { Icon, type IconName } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
 import { PLATFORM_LABELS, groupBySource, mediaUrl, photoOf } from './lib/format'
 import { singleImage } from './lib/images'
 import { emptyMessage, filterSaves, type LibraryFilter, type StatusFilter } from './lib/library'
+import { leftLabel } from './lib/planCopy'
 import { cardClick, toggle } from './lib/selection'
 import { itemMinutes } from '@shared/spread'
 import { LibraryToolbar, SearchField } from './LibraryToolbar'
@@ -13,17 +15,20 @@ import { SaveCard } from './SaveCard'
 import { NewPlanSheet } from './NewPlanSheet'
 import { SelectionBar } from './SelectionBar'
 import { ShortcutBanner } from './ShortcutBanner'
+import { TodayBar, TodayView } from './TodayView'
 import './library.css'
 
 /** `platform: null` is All saves. */
-type View = { kind: 'home' } | { kind: 'library'; platform: Platform | null }
+type View = { kind: 'home' } | { kind: 'today' } | { kind: 'library'; platform: Platform | null }
 
 const DEFAULT_ACCELERATOR = 'Control+Alt+S'
 const MESSAGE_MS = 3000
 const SEARCH_DELAY_MS = 150
+const DAY_CHECK_MS = 60_000
 
 export function MainView(): React.JSX.Element {
   const [saves, setSaves] = useState<Save[] | null>(null)
+  const [today, setToday] = useState<TodayData | null>(null)
   const [shortcut, setShortcut] = useState<ShortcutState | null>(null)
   const [view, setView] = useState<View>({ kind: 'home' })
   const [highlightId, setHighlightId] = useState<string | null>(null)
@@ -39,7 +44,9 @@ export function MainView(): React.JSX.Element {
     // The highlight is asked for after each load, not carried on the event, so it still
     // arrives when this window was closed at the moment a duplicate was found.
     async function load(): Promise<void> {
-      setSaves(await window.api.saves.list())
+      const [list, plans] = await Promise.all([window.api.saves.list(), window.api.plans.today()])
+      setSaves(list)
+      setToday(plans)
       const highlight = await window.api.saves.takeHighlight()
       if (highlight) {
         setView({ kind: 'library', platform: null })
@@ -49,6 +56,22 @@ export function MainView(): React.JSX.Element {
     void load()
     void window.api.shortcut.get().then(setShortcut)
     return window.api.saves.onChanged(() => void load())
+  }, [])
+
+  // Today changes at midnight even when nothing is saved, and the window may sit open for days.
+  useEffect(() => {
+    let day = localDay(new Date())
+    const reload = (): void => void window.api.plans.today().then(setToday)
+    const timer = setInterval(() => {
+      if (localDay(new Date()) === day) return
+      day = localDay(new Date())
+      reload()
+    }, DAY_CHECK_MS)
+    window.addEventListener('focus', reload)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', reload)
+    }
   }, [])
 
   useEffect(() => {
@@ -152,15 +175,24 @@ export function MainView(): React.JSX.Element {
   }
 
   function isSelected(candidate: View): boolean {
-    if (candidate.kind === 'home') return view.kind === 'home'
+    if (candidate.kind !== 'library') return view.kind === candidate.kind
     return view.kind === 'library' && view.platform === candidate.platform
   }
+
+  function planThese(): void {
+    setStatus('not_planned')
+    setView({ kind: 'library', platform: null })
+  }
+
+  const leftToday = (today?.plans ?? [])
+    .flatMap((entry) => entry.items)
+    .filter((item) => !item.done).length
 
   function row(
     target: View,
     label: string,
     lead: IconName | { photo: string | null },
-    count?: number
+    count?: number | string
   ): React.JSX.Element {
     return (
       <button
@@ -208,6 +240,25 @@ export function MainView(): React.JSX.Element {
             )}
           </Fragment>
         ))}
+        <div className="sidebar-footer">
+          {row(
+            { kind: 'today' },
+            'Today',
+            'checkmarkCircle',
+            today?.plans.length ? leftLabel(leftToday) : undefined
+          )}
+          {today?.running.map((entry) => (
+            <button
+              key={entry.plan.id}
+              type="button"
+              className="sidebar-row"
+              onClick={() => setView({ kind: 'today' })}
+            >
+              <Icon name="calendar" />
+              <span className="sidebar-row-label">{entry.plan.name}</span>
+            </button>
+          ))}
+        </div>
       </nav>
 
       <main className="content">
@@ -259,6 +310,8 @@ export function MainView(): React.JSX.Element {
               accelerator={accelerator}
               onOpenSource={(platform) => setView({ kind: 'library', platform })}
             />
+          ) : view.kind === 'today' ? (
+            today && <TodayView today={today} onPlanThese={planThese} />
           ) : shown.length === 0 && pending ? null : shown.length === 0 ? (
             <p className="empty">
               {emptyMessage(filter, saves.length, formatAccelerator(accelerator))}
@@ -287,6 +340,14 @@ export function MainView(): React.JSX.Element {
             </div>
           ))}
 
+        {view.kind === 'home' && today && (
+          <TodayBar
+            today={today}
+            onOpen={() => setView({ kind: 'today' })}
+            onPlanThese={planThese}
+          />
+        )}
+
         {view.kind === 'library' && (
           <SelectionBar
             count={picked.length}
@@ -303,6 +364,7 @@ export function MainView(): React.JSX.Element {
             onCreated={() => {
               setPlanning(false)
               setSelected([])
+              setView({ kind: 'today' })
             }}
           />
         )}
