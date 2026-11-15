@@ -36,17 +36,20 @@ export function MainView(): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('any')
   const [selected, setSelected] = useState<string[]>([])
-  const [planning, setPlanning] = useState(false)
+  const [planning, setPlanning] = useState<string[] | null>(null)
   const [ranked, setRanked] = useState<{ query: string; ids: string[] } | null>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
+  const loads = useRef({ saves: 0, today: 0 })
 
   useEffect(() => {
     // The highlight is asked for after each load, not carried on the event, so it still
     // arrives when this window was closed at the moment a duplicate was found.
     async function load(): Promise<void> {
+      const savesLoad = ++loads.current.saves
+      const todayLoad = ++loads.current.today
       const [list, plans] = await Promise.all([window.api.saves.list(), window.api.plans.today()])
-      setSaves(list)
-      setToday(plans)
+      if (savesLoad === loads.current.saves) setSaves(list)
+      if (todayLoad === loads.current.today) setToday(plans)
       const highlight = await window.api.saves.takeHighlight()
       if (highlight) {
         setView({ kind: 'library', platform: null })
@@ -61,7 +64,12 @@ export function MainView(): React.JSX.Element {
   // Today changes at midnight even when nothing is saved, and the window may sit open for days.
   useEffect(() => {
     let day = localDay(new Date())
-    const reload = (): void => void window.api.plans.today().then(setToday)
+    const reload = (): void => {
+      const todayLoad = ++loads.current.today
+      void window.api.plans.today().then((plans) => {
+        if (todayLoad === loads.current.today) setToday(plans)
+      })
+    }
     const timer = setInterval(() => {
       if (localDay(new Date()) === day) return
       day = localDay(new Date())
@@ -126,16 +134,6 @@ export function MainView(): React.JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      const target = event.target
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
-      if (event.key === 'Escape' && !planning) setSelected([])
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [planning])
-
   // Reruns when the list changes, so a save whose text just arrived can match.
   useEffect(() => {
     if (!query.trim()) return
@@ -166,8 +164,25 @@ export function MainView(): React.JSX.Element {
   const pending = searching && ranked?.query !== query
   const shown = filterSaves(saves ?? [], filter, searching ? (ranked?.ids ?? []) : null)
 
-  const picked = selected.flatMap((id) => saves?.find((save) => save.id === id) ?? [])
+  // Only saves on screen count, so a filter or a deleted save never plans something unseen.
+  const picked =
+    view.kind === 'library'
+      ? selected.flatMap((id) => shown.find((save) => save.id === id) ?? [])
+      : []
+  const pickedIds = picked.map((save) => save.id)
   const pickedLength = picked.map((save) => itemMinutes(save.durationSeconds))
+  const sheetSaves = (planning ?? []).flatMap((id) => saves?.find((save) => save.id === id) ?? [])
+  const sheetOpen = sheetSaves.length > 0
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      if (event.key === 'Escape' && !sheetOpen) setSelected([])
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [sheetOpen])
 
   function changeQuery(next: string): void {
     setQuery(next)
@@ -180,6 +195,8 @@ export function MainView(): React.JSX.Element {
   }
 
   function planThese(): void {
+    changeQuery('')
+    setSelected([])
     setStatus('not_planned')
     setView({ kind: 'library', platform: null })
   }
@@ -317,16 +334,16 @@ export function MainView(): React.JSX.Element {
               {emptyMessage(filter, saves.length, formatAccelerator(accelerator))}
             </p>
           ) : (
-            <div className={selected.length ? 'grid library-grid selecting' : 'grid library-grid'}>
+            <div className={picked.length ? 'grid library-grid selecting' : 'grid library-grid'}>
               {shown.map((save) => (
                 <SaveCard
                   key={save.id}
                   save={save}
                   highlighted={save.id === highlightId}
-                  selected={selected.includes(save.id)}
+                  selected={pickedIds.includes(save.id)}
                   onToggleSelect={() => setSelected((current) => toggle(current, save.id))}
                   onCardClick={(metaKey) => {
-                    const result = cardClick(selected, save.id, metaKey)
+                    const result = cardClick(pickedIds, save.id, metaKey)
                     if ('open' in result) {
                       if (save.url) void window.api.saves.openOriginal(save.id)
                     } else setSelected(result.selected)
@@ -354,15 +371,15 @@ export function MainView(): React.JSX.Element {
             minutes={pickedLength.reduce((sum, item) => sum + item.minutes, 0)}
             guessed={pickedLength.some((item) => item.guessed)}
             onDeselect={() => setSelected([])}
-            onPlan={() => setPlanning(true)}
+            onPlan={() => setPlanning(pickedIds)}
           />
         )}
-        {planning && picked.length > 0 && (
+        {sheetOpen && (
           <NewPlanSheet
-            saves={picked}
-            onClose={() => setPlanning(false)}
+            saves={sheetSaves}
+            onClose={() => setPlanning(null)}
             onCreated={() => {
-              setPlanning(false)
+              setPlanning(null)
               setSelected([])
               setView({ kind: 'today' })
             }}

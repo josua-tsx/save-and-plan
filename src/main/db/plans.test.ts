@@ -8,11 +8,13 @@ import { createSavesRepo, type SavesRepo } from './saves'
 let db: Database.Database
 let saves: SavesRepo
 let plans: PlansRepo
+let clock: Date
 
 beforeEach(() => {
   db = openDatabase(':memory:')
   saves = createSavesRepo(db)
-  plans = createPlansRepo(db, saves, () => new Date(2026, 10, 15, 9))
+  clock = new Date(2026, 10, 15, 9)
+  plans = createPlansRepo(db, saves, () => clock)
 })
 
 function addSaves(count: number, minutes: (number | null)[] = []): string[] {
@@ -113,12 +115,20 @@ describe('create', () => {
       { endDay: '2026-11-14' },
       { endDay: '2027-01-14' },
       { startDay: 'tomorrow' },
+      { startDay: '2026-11-14' },
       { dailyMinutes: 4 },
       { dailyMinutes: 601 },
       { saveIds: [] }
     ]) {
       expect(plans.create({ ...base, ...change })).toEqual({ ok: false, error: 'invalid' })
     }
+  })
+
+  it('create rejects a budget spread past 60 days', () => {
+    const ids = addSaves(61, Array(61).fill(30))
+    const input = { name: 'Long', startDay: '2026-11-15', endDay: '2026-11-21', saveIds: ids }
+    expect(plans.create({ ...input, dailyMinutes: 30 })).toEqual({ ok: false, error: 'invalid' })
+    expect(plans.create({ ...input, saveIds: ids.slice(1), dailyMinutes: 30 }).ok).toBe(true)
   })
 
   it('a save can be in two plans', () => {
@@ -135,6 +145,7 @@ describe('create', () => {
 describe('roll-forward and done', () => {
   it('roll-forward moves past items to today once', () => {
     const [x, y, z, done] = addSaves(4)
+    clock = new Date(2026, 10, 12, 9)
     const id = plan([x, y, z, done], { startDay: '2026-11-12', endDay: '2026-11-15' })
     const setDay = db.prepare('UPDATE plan_items SET day = ?, position = ? WHERE save_id = ?')
     setDay.run('2026-11-12', 0, x)
@@ -197,6 +208,7 @@ describe('roll-forward and done', () => {
 
   it('a plan past its end never reads beyond its day count', () => {
     const [a] = addSaves(1)
+    clock = new Date(2026, 10, 10, 9)
     plan([a], { startDay: '2026-11-10', endDay: '2026-11-12' })
     const view = plans.today('2026-11-15')
     expect(view.plans[0]).toMatchObject({ dayNumber: 6, dayCount: 6 })

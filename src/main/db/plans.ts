@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import { addDays, daysBetween } from '@shared/days'
+import { addDays, daysBetween, localDay } from '@shared/days'
 import { itemMinutes, spreadByCount, spreadByTime } from '@shared/spread'
 import type {
   CreatePlanInput,
@@ -59,10 +59,11 @@ function toPlan(row: PlanRow): Plan {
   }
 }
 
-function valid(input: CreatePlanInput): boolean {
+function valid(input: CreatePlanInput, today: string): boolean {
   const name = input.name.trim()
   if (!name || name.length > MAX_NAME) return false
   if (!isDay(input.startDay) || !isDay(input.endDay)) return false
+  if (input.startDay < today) return false
   const span = daysBetween(input.startDay, input.endDay)
   if (span < 0 || span >= MAX_DAYS) return false
   const minutes = input.dailyMinutes
@@ -105,7 +106,7 @@ export function createPlansRepo(
   )
 
   function create(input: CreatePlanInput): CreatePlanResult {
-    if (!valid(input)) return { ok: false, error: 'invalid' }
+    if (!valid(input, localDay(now()))) return { ok: false, error: 'invalid' }
     const ids = [...new Set(input.saveIds)]
     const picked = ids.map((id) => saves.get(id))
     if (picked.some((save) => !save)) return { ok: false, error: 'invalid' }
@@ -119,7 +120,9 @@ export function createPlansRepo(
             dayCount,
             input.dailyMinutes
           )
-    const lastDay = addDays(input.startDay, Math.max(dayCount - 1, ...indexes))
+    const lastIndex = Math.max(dayCount - 1, ...indexes)
+    if (lastIndex >= MAX_DAYS) return { ok: false, error: 'invalid' }
+    const lastDay = addDays(input.startDay, lastIndex)
     const plan: Plan = {
       id: randomUUID(),
       name: input.name.trim(),

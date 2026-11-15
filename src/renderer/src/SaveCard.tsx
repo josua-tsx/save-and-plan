@@ -89,7 +89,7 @@ export function SaveCard({
         <button
           type="button"
           className="card-check"
-          aria-label="Select"
+          aria-label={`Select ${title ?? 'this save'}`}
           aria-pressed={selected}
           onClick={onToggleSelect}
         />

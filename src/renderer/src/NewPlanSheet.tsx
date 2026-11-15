@@ -15,6 +15,8 @@ const MAX_DAYS = 60
 const MIN_MINUTES = 5
 const MAX_MINUTES = 600
 const DEFAULT_MINUTES = 45
+const LAST_DAY = '9999-12-31'
+const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.Element {
   const today = localDay(new Date())
@@ -35,26 +37,32 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
   }, [onClose])
 
   const minutes = Number(minutesText)
-  const datesSet = Boolean(startDay && endDay)
+  const datesSet = DAY.test(startDay) && DAY.test(endDay)
   const span = datesSet ? daysBetween(startDay, endDay) : 0
   const errors = {
     name: name.trim() ? null : 'Give the plan a name.',
     end: !datesSet
       ? 'Pick a start and end date.'
-      : span < 0
-        ? 'End on or after the start.'
-        : span >= MAX_DAYS
-          ? `Plans can be up to ${MAX_DAYS} days.`
-          : null,
+      : startDay < today
+        ? 'Start today or later.'
+        : span < 0
+          ? 'End on or after the start.'
+          : span >= MAX_DAYS
+            ? `Plans can be up to ${MAX_DAYS} days.`
+            : null,
     minutes:
       byTime && !(Number.isInteger(minutes) && minutes >= MIN_MINUTES && minutes <= MAX_MINUTES)
         ? `Use ${MIN_MINUTES} to ${MAX_MINUTES} minutes.`
         : null
   }
-  const valid = !errors.name && !errors.end && !errors.minutes
   const budget = byTime ? minutes : null
-  const days = valid ? previewDays(saves, startDay, endDay, budget) : []
-  const overflow = overflowNote(days.length - (span + 1))
+  const days =
+    !errors.name && !errors.end && !errors.minutes
+      ? previewDays(saves, startDay, endDay, budget)
+      : []
+  const tooLong = days.length > MAX_DAYS
+  const valid = days.length > 0 && !tooLong
+  const overflow = tooLong ? null : overflowNote(days.length - (span + 1))
 
   async function create(event: React.FormEvent): Promise<void> {
     event.preventDefault()
@@ -117,6 +125,8 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
           <input
             className="text-field"
             type="date"
+            min={today}
+            max={LAST_DAY}
             value={startDay}
             onChange={(event) => setStartDay(event.target.value)}
           />
@@ -127,6 +137,8 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
             <input
               className="text-field"
               type="date"
+              min={startDay || today}
+              max={LAST_DAY}
               value={endDay}
               onChange={(event) => setEndDay(event.target.value)}
             />
@@ -199,6 +211,12 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
           </div>
         )}
         {overflow && <p className="sheet-note">{overflow}</p>}
+        {tooLong && (
+          <p className="sheet-note" role="alert">
+            This needs {days.length} days. Plans can be up to {MAX_DAYS}, so raise the minutes per
+            day.
+          </p>
+        )}
         {failed && (
           <p className="sheet-note" role="alert">
             Couldn&apos;t create the plan. Try again.
