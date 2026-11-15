@@ -1,11 +1,11 @@
 import { BrowserWindow, session } from 'electron'
+import { waitUntilSettled } from './settle'
 import type { PageRenderer } from './types'
 
 const PARTITION = 'sap-render'
 const WIDTH = 1280
 const HEIGHT = 800
 const TIMEOUT_MS = 15_000
-// Bot checks load a challenge page that reloads itself, so wait until the page stays put.
 const SETTLE_MS = 1_500
 const MAX_HTML_CHARS = 3 * 1024 * 1024
 
@@ -47,21 +47,9 @@ export const renderPage: PageRenderer = async (url) => {
   })
 
   try {
-    const settled = new Promise<void>((resolve) => {
-      let timer: NodeJS.Timeout | undefined
-      contents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => {
-        if (isMainFrame) clearTimeout(timer)
-      })
-      contents.on('did-finish-load', () => {
-        clearTimeout(timer)
-        timer = setTimeout(resolve, SETTLE_MS)
-      })
-    })
-    const timedOut = new Promise<'timeout'>((resolve) =>
-      setTimeout(() => resolve('timeout'), TIMEOUT_MS)
-    )
+    const settled = waitUntilSettled(contents, SETTLE_MS, TIMEOUT_MS)
     contents.loadURL(url).catch(() => {})
-    if ((await Promise.race([settled, timedOut])) === 'timeout') return null
+    if ((await settled) === 'timeout') return null
 
     const html: string = await contents.executeJavaScript(
       `document.documentElement.outerHTML.slice(0, ${MAX_HTML_CHARS})`
