@@ -1604,3 +1604,154 @@ img.sidebar-thumb {
   font-size: 12px;
   color: var(--label2);
 }
+
+/* Save detail */
+
+.detail-back {
+  padding: 0 12px 0 8px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 8px 32px 48px;
+}
+
+.detail-photo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+  border-radius: var(--r-lg);
+  background: var(--tile);
+  overflow: hidden;
+}
+
+.detail-photo img {
+  max-width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+}
+
+.detail-photo-processing {
+  height: 240px;
+}
+
+.detail-title,
+.detail-note {
+  width: 100%;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  box-sizing: content-box;
+  font-family: inherit;
+  color: var(--label);
+  resize: none;
+  field-sizing: content;
+}
+
+.detail-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.detail-note {
+  min-height: 1.4em;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--label2);
+}
+
+.detail-title:hover,
+.detail-note:hover {
+  border-color: var(--line);
+}
+
+.detail-title:focus,
+.detail-note:focus {
+  border-color: transparent;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  background: var(--control);
+}
+
+.detail-title::placeholder,
+.detail-note::placeholder {
+  color: var(--label3);
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.detail-open {
+  height: 32px;
+  padding: 0 16px;
+}
+
+.detail-actions .btn:not(.detail-open) {
+  height: 32px;
+}
+
+.detail-delete {
+  margin-left: auto;
+}
+
+.detail-link {
+  font-size: 12px;
+  color: var(--label2);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.detail-meta {
+  margin-top: -8px;
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.detail-section {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.detail-section p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.detail-text summary {
+  cursor: default;
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-tag {
+  padding: 2px 8px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  font-size: 11px;
+  color: var(--label2);
+}
+
+.detail-plan {
+  width: 100%;
+  margin: 0 -8px;
+  box-sizing: content-box;
+}

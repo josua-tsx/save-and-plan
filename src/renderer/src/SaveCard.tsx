@@ -15,8 +15,8 @@ interface CardProps {
   selected?: boolean
   /** Shows the check circle that selects the card. */
   onToggleSelect?(): void
-  /** Replaces opening the post, so the library can turn clicks into selection. */
-  onCardClick?(metaKey: boolean): void
+  /** Opens the save, or selects it when the library is selecting. */
+  onCardClick(metaKey: boolean): void
   cardRef?: (element: HTMLButtonElement | null) => void
 }
 
@@ -50,10 +50,7 @@ export function SaveCard({
         ref={cardRef}
         type="button"
         className="card-open"
-        onClick={(event) => {
-          if (onCardClick) onCardClick(event.metaKey)
-          else if (save.url) void window.api.saves.openOriginal(save.id)
-        }}
+        onClick={(event) => onCardClick(event.metaKey)}
       >
         {tile === 'photo' && photo ? (
           <span className="card-photo card-photo-image">
