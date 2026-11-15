@@ -18,6 +18,7 @@ import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
 import trayIconPath from '../../resources/trayTemplate.png?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
 import { createDescribeStep } from './ai/describe'
+import { createEmbedStep } from './ai/embed'
 import { createKeyStore } from './ai/keyStore'
 import { shouldOfferLogin, trayTemplate } from './appShell'
 import { createUnderstandStep } from './ai/understand'
@@ -149,7 +150,8 @@ if (!app.requestSingleInstanceLock()) {
           saves,
           mediaRoot
         }),
-        understand: createUnderstandStep({ chat: model.chat, saves })
+        understand: createUnderstandStep({ chat: model.chat, saves }),
+        embed: createEmbedStep({ keys, fetch: globalThis.fetch, saves })
       },
       onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
     })

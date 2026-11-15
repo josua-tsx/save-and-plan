@@ -28,6 +28,10 @@ export interface SavesRepo {
   }): CreateScreenshotResult
   applyExtraction(id: string, fields: SaveFields): void
   setStatus(id: string, status: Save['status']): void
+  setEmbedding(id: string, vector: Float32Array, hash: string): void
+  /** The hash of the text the stored embedding was made from, or null. */
+  embeddingHash(id: string): string | null
+  embeddings(): { id: string; vector: Float32Array }[]
   list(): Save[]
   get(id: string): Save | null
 }
@@ -134,6 +138,13 @@ export function createSavesRepo(
      WHERE id = @id`
   )
   const status = db.prepare('UPDATE saves SET status = ?, updated_at = ? WHERE id = ?')
+  const embedding = db.prepare('UPDATE saves SET embedding = ?, embedded_hash = ? WHERE id = ?')
+  const hashOf = db.prepare<[string], { embedded_hash: string | null }>(
+    'SELECT embedded_hash FROM saves WHERE id = ?'
+  )
+  const allEmbeddings = db.prepare<[], { id: string; embedding: Buffer }>(
+    'SELECT id, embedding FROM saves WHERE embedding IS NOT NULL'
+  )
 
   function get(id: string): Save | null {
     const row = byId.get(id)
@@ -223,6 +234,17 @@ export function createSavesRepo(
     },
     setStatus(id, next) {
       status.run(next, now().toISOString(), id)
-    }
+    },
+    setEmbedding(id, vector, hash) {
+      // Float32Array uses the platform's byte order, and every Mac is little-endian.
+      embedding.run(Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength), hash, id)
+    },
+    embeddingHash: (id) => hashOf.get(id)?.embedded_hash ?? null,
+    embeddings: () =>
+      allEmbeddings.all().map((row) => {
+        // Copied, because a Buffer's offset into its pool need not be 4-byte aligned.
+        const bytes = new Uint8Array(row.embedding)
+        return { id: row.id, vector: new Float32Array(bytes.buffer, 0, bytes.byteLength / 4) }
+      })
   }
 }

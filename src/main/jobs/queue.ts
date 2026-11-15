@@ -4,10 +4,10 @@ import type { Save } from '@shared/types'
 import type { SavesRepo } from '../db/saves'
 import { saveStatus, type JobStatus } from './status'
 
-export type StepName = 'extract' | 'read_text' | 'describe' | 'understand'
+export type StepName = 'extract' | 'read_text' | 'describe' | 'understand' | 'embed'
 
 /** Every save runs these steps in order. A step that fails for good still hands off to the next. */
-export const STEP_ORDER: StepName[] = ['extract', 'read_text', 'describe', 'understand']
+export const STEP_ORDER: StepName[] = ['extract', 'read_text', 'describe', 'understand', 'embed']
 
 /** Resolves with the outcome. Throwing means "try again later". */
 export type Step = (save: Save) => Promise<'done' | 'empty'>
