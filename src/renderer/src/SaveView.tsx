@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Platform } from '@shared/types'
 import { Icon } from './Icon'
 import { PLATFORM_LABELS } from './lib/format'
+import { singleImage } from './lib/images'
 import './save.css'
 
 const ERRORS = {
@@ -72,8 +73,8 @@ export function SaveView(): React.JSX.Element {
         if (event.key === 'Escape') window.api.saveWindow.close()
       }}
       onPaste={(event) => {
-        const file = event.clipboardData.files[0]
-        if (!file?.type.startsWith('image/')) return
+        const file = singleImage(event.clipboardData.files)
+        if (!file) return
         event.preventDefault()
         void file.arrayBuffer().then((bytes) => {
           attach(new Uint8Array(bytes))

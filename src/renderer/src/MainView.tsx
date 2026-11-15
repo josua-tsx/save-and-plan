@@ -4,6 +4,7 @@ import { HomeView } from './HomeView'
 import { Icon, type IconName } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
 import { PLATFORM_LABELS, groupBySource, mediaUrl, photoOf } from './lib/format'
+import { singleImage } from './lib/images'
 import { SaveCard } from './SaveCard'
 import { ShortcutBanner } from './ShortcutBanner'
 import './library.css'
@@ -51,11 +52,16 @@ export function MainView(): React.JSX.Element {
     return () => clearTimeout(timer)
   }, [notice])
 
-  // FR-3: pasting a link anywhere in the window opens the save window with it filled in.
+  // FR-3 and FR-4: pasting a link or an image anywhere opens the save window with it.
   useEffect(() => {
     async function onPaste(event: ClipboardEvent): Promise<void> {
       const target = event.target
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      const image = singleImage(event.clipboardData?.files ?? [])
+      if (image) {
+        window.api.saveWindow.openWithImage(new Uint8Array(await image.arrayBuffer()))
+        return
+      }
       const text = event.clipboardData?.getData('text/plain') ?? ''
       const opened = await window.api.saveWindow.openWith(text)
       if (!opened) setNotice("That isn't a link")
@@ -66,18 +72,14 @@ export function MainView(): React.JSX.Element {
 
   // Dropping one image file anywhere opens the save window with it attached.
   useEffect(() => {
-    const isImageDrag = (event: DragEvent): boolean => {
-      const items = [...(event.dataTransfer?.items ?? [])]
-      return items.length === 1 && items[0].kind === 'file' && items[0].type.startsWith('image/')
-    }
+    // During dragover only the items are readable, not the files.
     function onDragOver(event: DragEvent): void {
-      if (isImageDrag(event)) event.preventDefault()
+      const items = [...(event.dataTransfer?.items ?? [])]
+      if (singleImage(items.filter((item) => item.kind === 'file'))) event.preventDefault()
     }
     function onDrop(event: DragEvent): void {
       event.preventDefault()
-      if (!isImageDrag(event)) return
-      const file = event.dataTransfer?.files[0]
-      void file
+      void singleImage(event.dataTransfer?.files ?? [])
         ?.arrayBuffer()
         .then((bytes) => window.api.saveWindow.openWithImage(new Uint8Array(bytes)))
     }

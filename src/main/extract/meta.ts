@@ -16,25 +16,57 @@ export function decodeEntities(text: string): string {
   })
 }
 
-// A tag's attributes may hold ">" inside quotes.
-const META_TAG = /<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi
+const META_START = /<meta[\s/>]/gi
+const TITLE_START = /<title[\s>]/i
+const TITLE_END = /<\/title\s*>/gi
 const ATTRIBUTE = /([a-z][a-z0-9:_-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi
-const TITLE_TAG = /<title\b[^>]*>([\s\S]*?)<\/title>/i
+// Real tags are far shorter. The cap keeps a crafted page from making the scan quadratic.
+const MAX_TAG_LENGTH = 8192
+
+/**
+ * Index just past the `>` that closes the tag opened at `start`, skipping quoted `>`.
+ * Returns the negated stopping index when no `>` comes within the cap.
+ */
+function tagEnd(html: string, start: number): number {
+  const limit = Math.min(html.length, start + MAX_TAG_LENGTH)
+  let quote: string | null = null
+  for (let i = start + 1; i < limit; i++) {
+    const c = html[i]
+    if (quote) {
+      if (c === quote) quote = null
+    } else if (c === '"' || c === "'") quote = c
+    else if (c === '>') return i + 1
+  }
+  return -limit
+}
 
 /** Keys are the lowercased `property` or `name` of each `<meta>`. The first one wins. */
 export function parseMeta(html: string): { tags: Map<string, string>; title: string | null } {
   const tags = new Map<string, string>()
-  for (const [tag] of html.matchAll(META_TAG)) {
+  META_START.lastIndex = 0
+  for (let match = META_START.exec(html); match; match = META_START.exec(html)) {
+    const end = tagEnd(html, match.index)
+    META_START.lastIndex = Math.abs(end)
+    if (end < 0) continue
     const attributes = new Map<string, string>()
-    for (const [, name, double, single, bare] of tag.matchAll(ATTRIBUTE)) {
+    for (const [, name, double, single, bare] of html.slice(match.index, end).matchAll(ATTRIBUTE)) {
       attributes.set(name.toLowerCase(), double ?? single ?? bare ?? '')
     }
     const key = (attributes.get('property') ?? attributes.get('name'))?.toLowerCase()
     const content = attributes.get('content')
     if (key && content !== undefined && !tags.has(key)) tags.set(key, decodeEntities(content))
   }
-  const title = TITLE_TAG.exec(html)?.[1]
-  return { tags, title: title === undefined ? null : decodeEntities(title).trim() }
+  return { tags, title: readTitle(html) }
+}
+
+function readTitle(html: string): string | null {
+  const open = TITLE_START.exec(html)
+  if (!open) return null
+  const start = tagEnd(html, open.index)
+  if (start < 0) return null
+  TITLE_END.lastIndex = start
+  const close = TITLE_END.exec(html)
+  return close ? decodeEntities(html.slice(start, close.index)).trim() : null
 }
 
 /** Reads the body as UTF-8 text, stopping and cancelling the download at `maxBytes`. */

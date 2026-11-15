@@ -28,6 +28,23 @@ describe('parseMeta', () => {
     )
     expect(parseMeta('<p>no head</p>').title).toBeNull()
   })
+
+  test('reads a quoted ">" inside an attribute', () => {
+    const { tags } = parseMeta('<meta property="og:title" content="a > b">')
+    expect(tags.get('og:title')).toBe('a > b')
+  })
+
+  test('crafted pages parse in linear time', () => {
+    for (const page of [
+      '<meta a="'.repeat(30_000),
+      '<title>'.repeat(40_000),
+      '<meta '.repeat(50_000)
+    ]) {
+      const started = performance.now()
+      parseMeta(page)
+      expect(performance.now() - started).toBeLessThan(200)
+    }
+  })
 })
 
 test('decodes entities', () => {

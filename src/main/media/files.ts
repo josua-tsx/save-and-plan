@@ -29,6 +29,31 @@ function writeMedia(root: string, folder: string, name: string, bytes: Uint8Arra
   return relativePath
 }
 
+/** The whole body, or `null` once it passes `maxBytes`, cancelling the rest of the download. */
+async function readBytesCapped(response: Response, maxBytes: number): Promise<Uint8Array | null> {
+  if (!response.body) return new Uint8Array()
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let received = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    received += value.length
+    if (received > maxBytes) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(received)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
+}
+
 export async function downloadImage(
   url: string,
   fetch: Fetcher,
@@ -40,8 +65,8 @@ export async function downloadImage(
     if (!response.ok) return null
     const declared = Number(response.headers.get('content-length'))
     if (declared > MAX_THUMBNAIL_BYTES) return null
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    if (bytes.length > MAX_THUMBNAIL_BYTES) return null
+    const bytes = await readBytesCapped(response, MAX_THUMBNAIL_BYTES)
+    if (!bytes) return null
     const type = sniffImageType(bytes)
     if (!type) return null
     return writeMedia(root, 'thumbnails', `${name}.${type}`, bytes)

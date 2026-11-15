@@ -64,6 +64,22 @@ test('rejects svg and oversize images', async () => {
   )
 })
 
+test('stops downloading an undeclared body at the cap', async () => {
+  const chunk = new Uint8Array(1024 * 1024)
+  chunk.set(PNG)
+  let pulled = 0
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (pulled >= 50) return controller.close()
+      pulled++
+      controller.enqueue(chunk)
+    }
+  })
+  const fetch: Fetcher = async () => new Response(stream, { status: 200 })
+  expect(await downloadImage('https://x.test/big.png', fetch, root, 'big')).toBeNull()
+  expect(pulled).toBeLessThanOrEqual(12)
+})
+
 test('a failed download gives null', async () => {
   expect(await downloadImage('https://x.test/a.png', serving(PNG, 404), root, 'a')).toBeNull()
   const offline: Fetcher = async () => {
