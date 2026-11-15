@@ -35,6 +35,14 @@ const launchFm: Launch = (socketPath) => {
   return { exited, kill: () => void child.kill() }
 }
 
+function parseJson(bytes: Buffer): unknown {
+  try {
+    return JSON.parse(bytes.toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
 /** Global fetch can't reach a Unix socket, so this uses node:http. */
 function call(
   socketPath: string,
@@ -56,13 +64,7 @@ function call(
         res.on('data', (chunk: Buffer) => chunks.push(chunk))
         res.on('error', reject)
         res.on('end', () => {
-          let json: unknown = null
-          try {
-            json = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-          } catch {
-            json = null
-          }
-          resolve({ status: res.statusCode ?? 0, json })
+          resolve({ status: res.statusCode ?? 0, json: parseJson(Buffer.concat(chunks)) })
         })
       }
     )
