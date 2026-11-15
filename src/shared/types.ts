@@ -99,3 +99,6 @@ export interface GeminiKeyState {
   /** Gemini refused the saved key on the last request. */
   rejected: boolean
 }
+
+export type SetGeminiKeyResult =
+  { ok: true; state: GeminiKeyState } | { ok: false; reason: 'invalid' | 'unavailable' }

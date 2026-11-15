@@ -17,6 +17,17 @@ export interface KeyStore {
   state(): GeminiKeyState
 }
 
+/** Why a key was not saved. The message never contains the key. */
+export class KeyError extends Error {
+  constructor(readonly reason: 'invalid' | 'unavailable') {
+    super(reason === 'invalid' ? 'Key is not valid' : 'Keychain encryption unavailable')
+    this.name = 'KeyError'
+  }
+}
+
+// Printable ASCII only. Anything else can't go in an HTTP header, and fetch's error would quote it.
+const VALID = /^[\x21-\x7E]{20,512}$/
+
 const KEY = 'gemini.key'
 const REJECTED = 'gemini.keyRejected'
 
@@ -40,8 +51,8 @@ export function createKeyStore(deps: {
     get,
     set(key) {
       const trimmed = key.trim()
-      if (!trimmed) throw new Error('Key is empty')
-      if (!encryption.available()) throw new Error('Keychain encryption unavailable')
+      if (!VALID.test(trimmed)) throw new KeyError('invalid')
+      if (!encryption.available()) throw new KeyError('unavailable')
       settings.set(KEY, encryption.encrypt(trimmed).toString('base64'))
       settings.set(REJECTED, '')
     },

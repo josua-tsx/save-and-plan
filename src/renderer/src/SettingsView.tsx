@@ -2,8 +2,13 @@ import { useEffect, useState } from 'react'
 import type { GeminiKeyState } from '@shared/types'
 import { Icon } from './Icon'
 
-function statusText(state: GeminiKeyState | null, failed: boolean): string {
-  if (failed) return 'Could not save the key. Keychain encryption is unavailable.'
+type Failure = 'invalid' | 'unavailable' | 'other'
+
+function statusText(state: GeminiKeyState | null, failed: Failure | null): string {
+  if (failed === 'invalid')
+    return "That doesn't look like a Gemini key. Copy it from AI Studio again."
+  if (failed === 'unavailable') return 'Could not save the key. Keychain encryption is unavailable.'
+  if (failed === 'other') return 'Could not save the key. Try again.'
   if (!state) return ''
   if (!state.set) return 'Not set. Image descriptions are skipped.'
   if (state.rejected) return "Gemini didn't accept this key. Check it and save it again."
@@ -13,7 +18,7 @@ function statusText(state: GeminiKeyState | null, failed: boolean): string {
 export function SettingsView(): React.JSX.Element {
   const [state, setState] = useState<GeminiKeyState | null>(null)
   const [draft, setDraft] = useState('')
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<Failure | null>(null)
 
   useEffect(() => {
     void window.api.settings.geminiKeyState().then(setState)
@@ -23,18 +28,22 @@ export function SettingsView(): React.JSX.Element {
     event.preventDefault()
     if (!draft.trim()) return
     try {
-      setState(await window.api.settings.setGeminiKey(draft))
-      setFailed(false)
-      // The key is dropped from the page as soon as main has it.
+      const result = await window.api.settings.setGeminiKey(draft)
+      // The key is dropped from the page as soon as main has it, kept or not.
       setDraft('')
+      if (result.ok) {
+        setState(result.state)
+        setFailed(null)
+      } else setFailed(result.reason)
     } catch {
-      setFailed(true)
+      setDraft('')
+      setFailed('other')
     }
   }
 
   async function remove(): Promise<void> {
     setState(await window.api.settings.clearGeminiKey())
-    setFailed(false)
+    setFailed(null)
   }
 
   return (

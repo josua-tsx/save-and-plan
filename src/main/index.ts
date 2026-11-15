@@ -136,7 +136,13 @@ if (!app.requestSingleInstanceLock()) {
             if (image.isEmpty()) return null
             const { width, height } = image.getSize()
             const scale = Math.min(1, LONG_SIDE / Math.max(width, height))
-            const sized = scale < 1 ? image.resize({ width: Math.round(width * scale) }) : image
+            const sized =
+              scale < 1
+                ? image.resize({
+                    width: Math.max(1, Math.round(width * scale)),
+                    height: Math.max(1, Math.round(height * scale))
+                  })
+                : image
             return { bytes: sized.toJPEG(80), mimeType: 'image/jpeg' }
           },
           fetch: globalThis.fetch,

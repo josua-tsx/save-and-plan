@@ -3,6 +3,7 @@ import type {
   CreatePlanResult,
   CreateSaveResult,
   GeminiKeyState,
+  SetGeminiKeyResult,
   PlanDays,
   Platform,
   Save,
@@ -67,8 +68,8 @@ export interface Api {
   settings: {
     openWindow(): void
     geminiKeyState(): Promise<GeminiKeyState>
-    /** Resolves with the new state, or rejects when the Keychain can't encrypt. Never returns the key. */
-    setGeminiKey(key: string): Promise<GeminiKeyState>
+    /** Never returns the key. Only the settings window may call this and `clearGeminiKey`. */
+    setGeminiKey(key: string): Promise<SetGeminiKeyResult>
     clearGeminiKey(): Promise<GeminiKeyState>
   }
   app: {

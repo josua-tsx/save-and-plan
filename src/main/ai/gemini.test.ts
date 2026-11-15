@@ -59,6 +59,25 @@ describe('describeImage', () => {
     ).rejects.toThrow('Gemini HTTP 429')
   })
 
+  it('a fetch that throws is replaced with a message that cannot hold the key', async () => {
+    const fetch: Fetcher = async () => {
+      throw new TypeError('Invalid header value: "secret-key"')
+    }
+    const error = await describeImage({ key: 'secret-key', model: 'm', image, fetch }).catch(
+      (e: Error) => e
+    )
+    expect(String(error)).toBe('Error: Gemini request failed')
+  })
+
+  it('a timeout says so', async () => {
+    const fetch: Fetcher = async () => {
+      throw new DOMException('The operation timed out.', 'TimeoutError')
+    }
+    await expect(describeImage({ key: 'k', model: 'm', image, fetch })).rejects.toThrow(
+      'Gemini timed out'
+    )
+  })
+
   it('an error never includes the key', async () => {
     const error = await describeImage({
       key: 'secret-key',

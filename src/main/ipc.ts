@@ -7,6 +7,7 @@ import type {
   CreatePlanResult,
   CreateSaveResult,
   GeminiKeyState,
+  SetGeminiKeyResult,
   PlanDays,
   Save,
   ShortcutState,
@@ -14,7 +15,7 @@ import type {
 } from '@shared/types'
 import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
-import type { KeyStore } from './ai/keyStore'
+import { KeyError, type KeyStore } from './ai/keyStore'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
 import type { Navigation, NavigationTarget } from './navigation'
@@ -205,12 +206,26 @@ export function registerIpc({
 
   ipcMain.on(CHANNELS.settingsOpen, () => settingsWindow.show())
   ipcMain.handle(CHANNELS.settingsGeminiKeyState, (): GeminiKeyState => keys.state())
-  ipcMain.handle(CHANNELS.settingsSetGeminiKey, (_event, key: unknown): GeminiKeyState => {
-    if (typeof key !== 'string' || key.length > MAX_KEY) throw new Error('Invalid key')
-    keys.set(key)
-    return keys.state()
+  const fromSettings = (event: Electron.IpcMainInvokeEvent): boolean => {
+    try {
+      return new URL(event.senderFrame?.url ?? '').hash === '#/settings'
+    } catch {
+      return false
+    }
+  }
+  ipcMain.handle(CHANNELS.settingsSetGeminiKey, (event, key: unknown): SetGeminiKeyResult => {
+    if (!fromSettings(event)) throw new Error('Not allowed')
+    if (typeof key !== 'string' || key.length > MAX_KEY) return { ok: false, reason: 'invalid' }
+    try {
+      keys.set(key)
+    } catch (error) {
+      if (error instanceof KeyError) return { ok: false, reason: error.reason }
+      throw new Error('Could not save the key')
+    }
+    return { ok: true, state: keys.state() }
   })
-  ipcMain.handle(CHANNELS.settingsClearGeminiKey, (): GeminiKeyState => {
+  ipcMain.handle(CHANNELS.settingsClearGeminiKey, (event): GeminiKeyState => {
+    if (!fromSettings(event)) throw new Error('Not allowed')
     keys.clear()
     return keys.state()
   })

@@ -30,26 +30,34 @@ export async function describeImage(deps: {
   fetch: Fetcher
 }): Promise<string | null> {
   const { key, model, image, fetch } = deps
-  const response = await fetch(`${BASE}/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: PROMPT },
-            {
-              inline_data: {
-                mime_type: image.mimeType,
-                data: Buffer.from(image.bytes).toString('base64')
+  let response: Response
+  try {
+    response = await fetch(`${BASE}/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: PROMPT },
+              {
+                inline_data: {
+                  mime_type: image.mimeType,
+                  data: Buffer.from(image.bytes).toString('base64')
+                }
               }
-            }
-          ]
-        }
-      ]
-    }),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  })
+            ]
+          }
+        ]
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    })
+  } catch (error) {
+    // Fetch errors can quote the request headers, and the queue stores error messages on disk.
+    const timedOut = error instanceof Error && error.name === 'TimeoutError'
+    // eslint-disable-next-line preserve-caught-error -- the cause can quote the key
+    throw new Error(timedOut ? 'Gemini timed out' : 'Gemini request failed')
+  }
   if (response.status === 401 || response.status === 403) throw new GeminiKeyRejected()
   if (!response.ok) {
     const body = await response.text().catch(() => '')
