@@ -67,10 +67,10 @@ export async function extractPreview(
     redirect: 'follow',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
   })
-  if (!usableStatus(response.status)) return {}
+  if (!usableStatus(response.status)) return { noPage: true }
   const finalUrl = response.url || url
-  if (isLoginPage(finalUrl)) return {}
-  if (!(response.headers.get('content-type') ?? '').includes('html')) return {}
+  if (isLoginPage(finalUrl)) return { noPage: true }
+  if (!(response.headers.get('content-type') ?? '').includes('html')) return { noPage: true }
   return previewFromHtml(await readTextCapped(response, MAX_PAGE_BYTES), finalUrl)
 }
 

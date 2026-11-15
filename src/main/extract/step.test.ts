@@ -195,6 +195,13 @@ describe('the rendered-page fallback', () => {
     expect(saves.get(save.id)).toMatchObject({ title: 'Fetched', thumbnailPath: null })
   })
 
+  test('a page the fetch found gone, private, or not html is not rendered', async () => {
+    const render = page('<title>404 Not Found</title>')
+    const save = linkSave('https://example.com/gone')
+    expect(await stepWith(returning({ noPage: true }), render)(save)).toBe('empty')
+    expect(render).not.toHaveBeenCalled()
+  })
+
   test('youtube, instagram, and screenshot saves are never rendered', async () => {
     const render = page('')
     const step = stepWith(returning({}), render)

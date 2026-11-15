@@ -41,7 +41,11 @@ export function createExtractStep({
         : extractors.generic
     const fetched = await extract(save.url, fetch)
     const { imageUrl, ...text } =
-      extract === extractors.generic && !fetched.imageUrl && !save.screenshotPath && render
+      extract === extractors.generic &&
+      !fetched.imageUrl &&
+      !fetched.noPage &&
+      !save.screenshotPath &&
+      render
         ? await withRenderedPage(save.url, fetched)
         : { ...fetched, screenshot: undefined }
     let thumbnailPath = imageUrl ? await downloadImage(imageUrl, fetch, mediaRoot, save.id) : null

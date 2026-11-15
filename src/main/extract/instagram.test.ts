@@ -45,7 +45,9 @@ test('a login redirect gives nothing', async () => {
     fakeResponse('<title>Login • Instagram</title>', {
       url: 'https://www.instagram.com/accounts/login/'
     })
-  expect(await extractInstagram('https://www.instagram.com/reel/x/', fetch)).toEqual({})
+  expect(await extractInstagram('https://www.instagram.com/reel/x/', fetch)).toEqual({
+    noPage: true
+  })
 })
 
 test('a profile link makes no request', async () => {

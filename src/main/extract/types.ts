@@ -6,6 +6,8 @@ export interface Extraction {
   caption?: string
   imageUrl?: string
   durationSeconds?: number
+  /** The link answered with an error, a login page, or a file, so a browser would show no post. */
+  noPage?: true
 }
 
 /**

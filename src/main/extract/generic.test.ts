@@ -42,7 +42,9 @@ test('instagram login redirect gives nothing', async () => {
   const fetcher = fetchReturning(html, {
     url: 'https://www.instagram.com/accounts/login/?next=%2Freels%2FDftx2QjvrQA%2F'
   })
-  expect(await extractGeneric('https://www.instagram.com/reels/Dftx2QjvrQA/', fetcher)).toEqual({})
+  expect(await extractGeneric('https://www.instagram.com/reels/Dftx2QjvrQA/', fetcher)).toEqual({
+    noPage: true
+  })
 })
 
 test('drops a placeholder title', async () => {
@@ -126,7 +128,7 @@ test('404 gives nothing', async () => {
       'https://example.com/',
       fetchReturning('<title>Gone</title>', { status: 404 })
     )
-  ).toEqual({})
+  ).toEqual({ noPage: true })
 })
 
 test.each([503, 429])('%i throws', async (status) => {
@@ -148,5 +150,5 @@ test('non-html gives nothing', async () => {
       'https://example.com/file.pdf',
       fetchReturning('%PDF', { contentType: 'application/pdf' })
     )
-  ).toEqual({})
+  ).toEqual({ noPage: true })
 })
