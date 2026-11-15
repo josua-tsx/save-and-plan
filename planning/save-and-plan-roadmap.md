@@ -214,12 +214,12 @@ What this decides:
 **Work:**
 
 - [x] Build each save's search text from note, title, caption, summary, tags, extracted text, and image description.
-- [ ] Store a Gemini embedding per save, and re-embed when the note changes (FR-13).
+- [x] Store a Gemini embedding per save, and re-embed when the note changes (FR-13).
 - [x] Add the FTS5 keyword index.
-- [ ] Search: embed the query, compare against all saves, merge with keyword results, boost exact keyword hits (FR-14).
-- [ ] Fall back to keyword-only search when offline (FR-15).
+- [x] Search: embed the query, compare against all saves, merge with keyword results, boost exact keyword hits (FR-14).
+- [x] Fall back to keyword-only search when offline (FR-15).
 - [x] Filters for platform, done or not done, and planned or not planned (FR-16). Planned and Not planned arrived with Phase 5a.
-- [ ] Unit tests for result merging.
+- [x] Unit tests for result merging.
 
 **Acceptance checks:**
 
@@ -229,6 +229,8 @@ What this decides:
 - Results appear within 500 ms after the query embedding returns.
 
 **Keyword search result, 2026-11-15:** checked in the running app on 14 real saves. Typing "rick" on Home and pressing Enter opens All saves with Rick Astley's video as the only result. "semis", a word found only in a screenshot's image text, finds that save. Keyword search over 5,000 saves takes under 100 ms in the tests. The owner checked the Done filter with a query and Escape clearing the field by hand. Embeddings, merged search and the offline fallback wait on gate B.
+
+**Search by meaning result, 2026-11-15:** checked in the running app on 20 real saves with `gemini-embedding-2`. "subtitles that highlight words while someone talks" puts a CapCut captions video first, though its note says only "captions cap cut tutorial". `rick` puts Rick Astley first. With Wi-Fi off, `rick` still finds it through keywords. Ranking takes under 1 ms after the query embedding returns. The first version returned 19 of 20 saves for any query, so saves found only by meaning now need a cosine similarity of 0.6. On five real queries the right saves scored 0.63 to 0.71, and "pasta recipe", which has no right answer, topped out at 0.56 and now shows "No saves match". Saving a Gemini key reruns every save that was processed without one. The query embedding gives up after 3 s and keyword results show instead.
 
 ### Phase 5: plan saves across days
 
