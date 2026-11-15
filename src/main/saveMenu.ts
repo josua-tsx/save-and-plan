@@ -55,6 +55,19 @@ export function folderPickTemplate(
   ]
 }
 
+/** The menu for right-clicking one of several selected cards. */
+export function bulkMenuTemplate(
+  count: number,
+  folders: FolderChoice[],
+  act: { pick(folderId: string): void; newFolder(): void; remove(): void }
+): MenuItemConstructorOptions[] {
+  return [
+    { label: 'Add to folder', submenu: folderPickTemplate(folders, act) },
+    { type: 'separator' },
+    { label: `Delete ${count} saves…`, click: () => act.remove() }
+  ]
+}
+
 export function folderRowTemplate(act: {
   rename(): void
   remove(): void

@@ -36,8 +36,10 @@ export interface Api {
     edit(id: string, change: { title?: string; note?: string }): Promise<Save | null>
     /** Asks first in a native dialog. True once the save and its images are gone. */
     remove(id: string): Promise<boolean>
-    /** The card's right-click menu. Edit arrives through `onEdit`. Resolves when the menu closes. */
-    cardMenu(id: string): Promise<void>
+    /** One confirmation for all of them. Resolves with how many were deleted. */
+    removeMany(ids: string[]): Promise<number>
+    /** The card's right-click menu. Pass the selection so a selected card acts on all of it. Edit arrives through `onEdit`. Resolves when the menu closes. */
+    cardMenu(id: string, selected?: string[]): Promise<void>
     onEdit(cb: (id: string) => void): () => void
     /** Fires after any save is created or found again. Reload, then call `takeHighlight`. */
     onChanged(cb: () => void): () => void
@@ -147,6 +149,7 @@ export const CHANNELS = {
   savesRetry: 'saves:retry',
   savesEdit: 'saves:edit',
   savesRemove: 'saves:remove',
+  savesRemoveMany: 'saves:removeMany',
   savesCardMenu: 'saves:cardMenu',
   savesEditRequested: 'saves:editRequested',
   savesChanged: 'saves:changed',

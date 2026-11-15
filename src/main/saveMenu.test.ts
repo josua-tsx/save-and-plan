@@ -1,6 +1,11 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { expect, test, vi } from 'vitest'
-import { folderPickTemplate, folderRowTemplate, saveMenuTemplate } from './saveMenu'
+import {
+  bulkMenuTemplate,
+  folderPickTemplate,
+  folderRowTemplate,
+  saveMenuTemplate
+} from './saveMenu'
 
 const actions = (): Parameters<typeof saveMenuTemplate>[1] => ({
   openOriginal: vi.fn(),
@@ -78,4 +83,16 @@ test('the folder row menu renames and deletes', () => {
   items.forEach(click)
   expect(rename).toHaveBeenCalledOnce()
   expect(remove).toHaveBeenCalledOnce()
+})
+
+test('the bulk menu files and deletes the whole selection', () => {
+  const act = { pick: vi.fn(), newFolder: vi.fn(), remove: vi.fn() }
+  const items = bulkMenuTemplate(3, [{ id: 'r', name: 'Recipes' }], act)
+  expect(labels(items)).toEqual(['Add to folder', 'separator', 'Delete 3 saves…'])
+  const submenu = items[0].submenu as MenuItemConstructorOptions[]
+  expect(labels(submenu)).toEqual(['Recipes', 'separator', 'New folder…'])
+  click(submenu[0])
+  expect(act.pick).toHaveBeenCalledWith('r')
+  click(items[2])
+  expect(act.remove).toHaveBeenCalledOnce()
 })

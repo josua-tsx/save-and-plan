@@ -26,7 +26,13 @@ import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
 import { MAX_INSTRUCTION, type Arranger } from './ai/arrange'
 import { KeyError, type KeyStore } from './ai/keyStore'
-import { deleteFolderCopy, deletePlanCopy, deleteSaveCopy, type ConfirmCopy } from './confirmCopy'
+import {
+  deleteFolderCopy,
+  deletePlanCopy,
+  deleteSaveCopy,
+  deleteSavesCopy,
+  type ConfirmCopy
+} from './confirmCopy'
 import { deleteSave } from './library/deleteSave'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
@@ -34,7 +40,12 @@ import type { Navigation, NavigationTarget } from './navigation'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
 import { menuTemplate } from './planMenu'
-import { folderPickTemplate, folderRowTemplate, saveMenuTemplate } from './saveMenu'
+import {
+  bulkMenuTemplate,
+  folderPickTemplate,
+  folderRowTemplate,
+  saveMenuTemplate
+} from './saveMenu'
 import { saveScreenshot } from './screenshots'
 import type { ShortcutManager } from './shortcut'
 import type { MainWindow } from './windows/mainWindow'
@@ -177,16 +188,65 @@ export function registerIpc({
     return removed
   }
 
+  /** Asks once for all of them. Returns how many were deleted. */
+  async function removeSaves(window: BrowserWindow | null, ids: string[]): Promise<number> {
+    const found = ids.flatMap((id) => saves.get(id) ?? [])
+    if (found.length === 0) return 0
+    if (found.length === 1) return (await removeSave(window, found[0])) ? 1 : 0
+    const inPlans = [...new Set(found.flatMap((save) => plans.ofSave(save.id).map((p) => p.name)))]
+    if (!(await confirmDelete(window, deleteSavesCopy(found.length, inPlans)))) return 0
+    const removed = found.filter((save) => deleteSave({ saves, mediaRoot }, save.id)).length
+    if (removed) mainWindow.send(CHANNELS.savesChanged, undefined)
+    return removed
+  }
+
+  const asIds = (value: unknown): string[] | null =>
+    Array.isArray(value) && value.length <= MAX_PLAN_SAVES ? value.map(String) : null
+
+  ipcMain.handle(CHANNELS.savesRemoveMany, async (event, ids: unknown): Promise<number> => {
+    const list = asIds(ids)
+    return list ? removeSaves(BrowserWindow.fromWebContents(event.sender), list) : 0
+  })
+
   ipcMain.handle(CHANNELS.savesRemove, async (event, id: unknown): Promise<boolean> => {
     const save = typeof id === 'string' ? saves.get(id) : null
     return save ? removeSave(BrowserWindow.fromWebContents(event.sender), save) : false
   })
 
-  ipcMain.handle(CHANNELS.savesCardMenu, (event, id: unknown): Promise<void> => {
-    const save = typeof id === 'string' ? saves.get(id) : null
-    const window = BrowserWindow.fromWebContents(event.sender)
-    if (!save || !window) return Promise.resolve()
-    const template = saveMenuTemplate(
+  /** Folders that don't already hold every one of these saves. */
+  const foldersFor = (ids: string[]): Folder[] => {
+    const filed = ids.map((id) => saves.get(id)?.folderIds ?? [])
+    return folders.list().filter((folder) => !filed.every((held) => held.includes(folder.id)))
+  }
+
+  ipcMain.handle(
+    CHANNELS.savesCardMenu,
+    (event, id: unknown, selected?: unknown): Promise<void> => {
+      const save = typeof id === 'string' ? saves.get(id) : null
+      const window = BrowserWindow.fromWebContents(event.sender)
+      if (!save || !window) return Promise.resolve()
+      const picked = asIds(selected)
+      // Right-clicking one of several selected cards acts on all of them.
+      const many = picked && picked.length > 1 && picked.includes(save.id) ? picked : null
+      const template = many
+        ? bulkMenuTemplate(many.length, foldersFor(many), {
+            pick: (folderId) => changed(folders.add(folderId, many)),
+            newFolder: () => event.sender.send(CHANNELS.foldersNewRequested, many),
+            remove: () => void removeSaves(window, many)
+          })
+        : singleMenu(event, window, save)
+      return new Promise((resolve) =>
+        Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
+      )
+    }
+  )
+
+  function singleMenu(
+    event: Electron.IpcMainInvokeEvent,
+    window: BrowserWindow,
+    save: Save
+  ): Electron.MenuItemConstructorOptions[] {
+    return saveMenuTemplate(
       {
         hasLink: save.url !== null && parseLink(save.url) !== null,
         folders: folders.list().map((folder) => ({
@@ -208,10 +268,7 @@ export function registerIpc({
         newFolder: () => event.sender.send(CHANNELS.foldersNewRequested, [save.id])
       }
     )
-    return new Promise((resolve) =>
-      Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
-    )
-  })
+  }
 
   // Takes an id, never a URL, so a window cannot ask the system to open an arbitrary address.
   ipcMain.handle(CHANNELS.savesOpenOriginal, async (_event, id: string): Promise<void> => {
@@ -394,9 +451,7 @@ export function registerIpc({
       return Promise.resolve()
     }
     const ids = saveIds.map(String)
-    const filed = ids.map((id) => saves.get(id)?.folderIds ?? [])
-    const open = folders.list().filter((folder) => !filed.every((held) => held.includes(folder.id)))
-    const template = folderPickTemplate(open, {
+    const template = folderPickTemplate(foldersFor(ids), {
       pick: (folderId) => changed(folders.add(folderId, ids)),
       newFolder: () => event.sender.send(CHANNELS.foldersNewRequested, ids)
     })
