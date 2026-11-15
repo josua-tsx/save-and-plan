@@ -54,12 +54,19 @@ export interface Api {
     move(itemId: string, day: string, index: number): Promise<boolean>
     add(planId: string, saveId: string, day: string, index: number): Promise<boolean>
     remove(itemId: string): Promise<boolean>
+    /** False when the time is not HH:MM or the plan is gone. */
+    setReminder(planId: string, time: string): Promise<boolean>
     /** Shows the card's native menu and applies the choice. Resolves when the menu closes. */
     itemMenu(itemId: string): Promise<void>
   }
   shortcut: {
     get(): Promise<ShortcutState>
     set(accelerator: string): Promise<ShortcutState>
+  }
+  app: {
+    /** The view a notification click asked for, once. The library asks after every load. */
+    takeNavigation(): Promise<'today' | null>
+    onNavigate(cb: (view: 'today') => void): () => void
   }
 }
 
@@ -74,6 +81,7 @@ export const CHANNELS = {
   plansAdd: 'plans:add',
   plansRemove: 'plans:remove',
   plansItemMenu: 'plans:itemMenu',
+  plansSetReminder: 'plans:setReminder',
   savesCreateLink: 'saves:createLink',
   savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',
@@ -87,5 +95,7 @@ export const CHANNELS = {
   saveWindowClose: 'saveWindow:close',
   saveWindowShown: 'saveWindow:shown',
   shortcutGet: 'shortcut:get',
-  shortcutSet: 'shortcut:set'
+  shortcutSet: 'shortcut:set',
+  appTakeNavigation: 'app:takeNavigation',
+  appNavigate: 'app:navigate'
 } as const

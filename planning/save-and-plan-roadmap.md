@@ -264,10 +264,10 @@ What this decides:
 
 **Work:**
 
-- [ ] Menu bar icon. Closing the main window keeps the app running (FR-25).
+- [x] Menu bar icon. Closing the main window keeps the app running (FR-25).
 - [ ] Start at login.
-- [ ] Reminder time per plan, defaulting to 9:00 AM (FR-23).
-- [ ] Scheduler that checks each minute, shows a notification listing the day's items, and opens that day when clicked (FR-24).
+- [x] Reminder time per plan, defaulting to 9:00 AM (FR-23).
+- [x] Scheduler that checks each minute, shows a notification listing the day's items, and opens that day when clicked (FR-24).
 - [ ] Show missed reminders once on wake.
 
 **Acceptance checks:**
@@ -276,6 +276,8 @@ What this decides:
 - Clicking the notification opens the app on that day's items.
 - After restarting the Mac, the app is running in the menu bar.
 - A reminder due while the Mac slept shows once after waking.
+
+**Phase 6 result, 2026-11-15:** checked in the signed installed app. A reminder set a few minutes ahead showed a notification with the window closed, and clicking it opened Today. The Dock icon went away when the window closed, and the menu bar menu worked. Changing the time in the week view re-armed the reminder for the same day. macOS hides banners while the window is in front, so the check needs the window closed. Notifications need a signed app, so an unsigned dev run shows nothing. Not yet checked: start at login after a restart, a reminder missed during sleep, and idle memory under 300 MB.
 
 ### Phase 7: arrange plans with AI
 

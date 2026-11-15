@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
 import { localDay } from '@shared/days'
+import { localTime } from '@shared/times'
 import type {
   CreatePlanInput,
   CreatePlanResult,
@@ -14,6 +15,7 @@ import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
+import type { Navigation, NavigationTarget } from './navigation'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
 import { menuTemplate } from './planMenu'
@@ -35,6 +37,7 @@ interface IpcDeps {
   saveWindow: SaveWindow
   mainWindow: MainWindow
   highlight: HighlightSlot
+  navigation: Navigation
   onSaveWindowShown(): void
 }
 
@@ -48,6 +51,7 @@ export function registerIpc({
   saveWindow,
   mainWindow,
   highlight,
+  navigation,
   onSaveWindowShown
 }: IpcDeps): void {
   function afterSave(result: CreateSaveResult): CreateSaveResult {
@@ -66,6 +70,7 @@ export function registerIpc({
     typeof query === 'string' && query.length <= MAX_QUERY ? search(query) : []
   )
   ipcMain.handle(CHANNELS.savesTakeHighlight, (): string | null => highlight.take())
+  ipcMain.handle(CHANNELS.appTakeNavigation, (): NavigationTarget | null => navigation.take())
 
   ipcMain.handle(
     CHANNELS.savesCreateLink,
@@ -130,6 +135,7 @@ export function registerIpc({
         startDay: String(input?.startDay ?? ''),
         endDay: String(input?.endDay ?? ''),
         dailyMinutes: minutes === null || minutes === undefined ? null : Number(minutes),
+        reminderTime: String(input?.reminderTime ?? '09:00'),
         saveIds: saveIds.map(String)
       })
       if (result.ok) mainWindow.send(CHANNELS.savesChanged, undefined)
@@ -166,6 +172,10 @@ export function registerIpc({
   ipcMain.handle(CHANNELS.plansRemove, (_event, itemId: string): boolean =>
     changed(plans.remove(String(itemId)))
   )
+  ipcMain.handle(CHANNELS.plansSetReminder, (_event, planId: string, time: string): boolean =>
+    changed(plans.setReminder(String(planId), String(time), localTime(new Date())))
+  )
+
   ipcMain.handle(CHANNELS.plansItemMenu, (event, itemId: string): Promise<void> => {
     const id = String(itemId)
     const window = BrowserWindow.fromWebContents(event.sender)

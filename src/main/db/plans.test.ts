@@ -33,6 +33,7 @@ function plan(saveIds: string[], overrides: Partial<CreatePlanInput> = {}): stri
     startDay: '2026-11-15',
     endDay: '2026-11-21',
     dailyMinutes: null,
+    reminderTime: '09:00',
     saveIds,
     ...overrides
   })
@@ -80,6 +81,7 @@ describe('create', () => {
       startDay: '2026-11-15',
       endDay: '2026-11-16',
       dailyMinutes: 45,
+      reminderTime: '09:00',
       saveIds: long
     })
     expect(r.ok && r.plan.endDay).toBe('2026-11-17')
@@ -94,6 +96,7 @@ describe('create', () => {
         startDay: '2026-11-15',
         endDay: '2026-11-21',
         dailyMinutes: null,
+        reminderTime: '09:00',
         saveIds: [a, 'zzz']
       })
     ).toEqual({ ok: false, error: 'invalid' })
@@ -107,6 +110,7 @@ describe('create', () => {
       startDay: '2026-11-15',
       endDay: '2026-11-21',
       dailyMinutes: null,
+      reminderTime: '09:00',
       saveIds: ids
     }
     for (const change of [
@@ -126,7 +130,13 @@ describe('create', () => {
 
   it('create rejects a budget spread past 60 days', () => {
     const ids = addSaves(61, Array(61).fill(30))
-    const input = { name: 'Long', startDay: '2026-11-15', endDay: '2026-11-21', saveIds: ids }
+    const input = {
+      name: 'Long',
+      startDay: '2026-11-15',
+      endDay: '2026-11-21',
+      reminderTime: '09:00',
+      saveIds: ids
+    }
     expect(plans.create({ ...input, dailyMinutes: 30 })).toEqual({ ok: false, error: 'invalid' })
     expect(plans.create({ ...input, saveIds: ids.slice(1), dailyMinutes: 30 }).ok).toBe(true)
   })
@@ -381,5 +391,51 @@ describe('week editing', () => {
     plans.remove(cItem)
     expect(saves.get(c)?.planned).toBe(true)
     expect(plans.remove('nope')).toBe(false)
+  })
+})
+
+describe('reminders', () => {
+  const TODAY = '2026-11-15'
+  const row = (id: string): { plan: { reminderTime: string }; remindedDay: string | null } =>
+    plans.reminderRows().find((r) => r.plan.id === id)!
+
+  it('create stores the reminder time', () => {
+    const [a, b] = addSaves(2)
+    const id = plan([a], { reminderTime: '07:30' })
+    expect(row(id).plan.reminderTime).toBe('07:30')
+    expect(row(id).remindedDay).toBeNull()
+    expect(
+      plans.create({
+        name: 'Bad',
+        startDay: TODAY,
+        endDay: TODAY,
+        dailyMinutes: null,
+        reminderTime: '7:30',
+        saveIds: [b]
+      })
+    ).toEqual({ ok: false, error: 'invalid' })
+  })
+
+  it('setReminder refuses bad times', () => {
+    const [a] = addSaves(1)
+    const id = plan([a])
+    for (const bad of ['25:00', '9:00', '']) {
+      expect(plans.setReminder(id, bad, '10:00')).toBe(false)
+    }
+    expect(plans.setReminder('nope', '10:00', '10:00')).toBe(false)
+    expect(row(id).plan.reminderTime).toBe('09:00')
+    expect(plans.setReminder(id, '20:15', '10:00')).toBe(true)
+    expect(row(id).plan.reminderTime).toBe('20:15')
+  })
+
+  it("a later time clears today's reminder", () => {
+    const [a] = addSaves(1)
+    const id = plan([a])
+    plans.markReminded(id, TODAY)
+    expect(row(id).remindedDay).toBe(TODAY)
+    plans.setReminder(id, '08:00', '10:00')
+    expect(row(id).remindedDay).toBe(TODAY)
+    plans.setReminder(id, '18:00', '10:00')
+    expect(row(id).remindedDay).toBeNull()
   })
 })

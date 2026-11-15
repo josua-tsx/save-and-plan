@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { addDays, daysBetween, localDay, weekdayShort } from '@shared/days'
+import { isTime } from '@shared/times'
 import type { Save } from '@shared/types'
 import { mediaUrl, photoOf } from './lib/format'
 import { formatMinutes, overflowNote, previewDays, saveName } from './lib/planCopy'
@@ -25,6 +26,7 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
   const [endDay, setEndDay] = useState(addDays(today, 6))
   const [byTime, setByTime] = useState(false)
   const [minutesText, setMinutesText] = useState(String(DEFAULT_MINUTES))
+  const [reminderTime, setReminderTime] = useState('09:00')
   const [creating, setCreating] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -53,7 +55,8 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
     minutes:
       byTime && !(Number.isInteger(minutes) && minutes >= MIN_MINUTES && minutes <= MAX_MINUTES)
         ? `Use ${MIN_MINUTES} to ${MAX_MINUTES} minutes.`
-        : null
+        : null,
+    reminder: isTime(reminderTime) ? null : 'Pick a time.'
   }
   const budget = byTime ? minutes : null
   const days =
@@ -61,7 +64,7 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
       ? previewDays(saves, startDay, endDay, budget)
       : []
   const tooLong = days.length > MAX_DAYS
-  const valid = days.length > 0 && !tooLong
+  const valid = days.length > 0 && !tooLong && !errors.reminder
   const overflow = tooLong ? null : overflowNote(days.length - (span + 1))
 
   async function create(event: React.FormEvent): Promise<void> {
@@ -75,6 +78,7 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
         startDay,
         endDay,
         dailyMinutes: budget,
+        reminderTime,
         saveIds: saves.map((save) => save.id)
       })
       if (result.ok) onCreated()
@@ -177,6 +181,19 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
             {errors.minutes && <span className="form-error">{errors.minutes}</span>}
           </span>
         </div>
+        <label className="form-row">
+          <span className="form-label">Remind at:</span>
+          <span className="form-field">
+            <input
+              className="text-field tabular"
+              type="time"
+              required
+              value={reminderTime}
+              onChange={(event) => setReminderTime(event.target.value)}
+            />
+            {errors.reminder && <span className="form-error">{errors.reminder}</span>}
+          </span>
+        </label>
 
         {days.length > 0 && (
           <div className="preview" aria-label="Preview">

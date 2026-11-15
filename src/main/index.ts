@@ -1,9 +1,22 @@
-import { app, clipboard, globalShortcut } from 'electron'
+import {
+  app,
+  clipboard,
+  globalShortcut,
+  Menu,
+  nativeImage,
+  Notification,
+  powerMonitor,
+  Tray
+} from 'electron'
 import { join } from 'path'
 import { optimizer } from '@electron-toolkit/utils'
 import { CHANNELS } from '@shared/api'
+import { localDay } from '@shared/days'
+import { localTime } from '@shared/times'
 import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
+import trayIconPath from '../../resources/trayTemplate.png?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
+import { shouldOfferLogin, trayTemplate } from './appShell'
 import { createUnderstandStep } from './ai/understand'
 import { openDatabase } from './db/database'
 import { createPlansRepo } from './db/plans'
@@ -13,6 +26,8 @@ import { createHighlightSlot } from './highlight'
 import { renderPage } from './extract/render'
 import { createExtractStep } from './extract/step'
 import { registerIpc } from './ipc'
+import { createNavigation } from './navigation'
+import { createReminderScheduler, dueReminders, reminderText } from './reminders'
 import { createKeywordSearch } from './search/keyword'
 import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
@@ -31,6 +46,8 @@ app.setPath(
 registerMediaScheme()
 
 let mainWindow: MainWindow | null = null
+// Module level so the menu bar icon is not collected.
+let tray: Tray | null = null
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -46,8 +63,20 @@ if (!app.requestSingleInstanceLock()) {
     const saves = createSavesRepo(db)
     const settings = createSettingsStore(db)
     const saveWindow = createSaveWindow()
-    const main = createMainWindow()
+    // Started at login, the app waits in the menu bar.
+    const showOnStart = !app.getLoginItemSettings().wasOpenedAtLogin
+    const main = createMainWindow({ showOnStart })
     mainWindow = main
+    let quitting = false
+    app.on('before-quit', () => {
+      quitting = true
+    })
+    main.onClosed(() => {
+      if (!quitting) app.dock?.hide()
+    })
+    main.onShown(() => void app.dock?.show())
+    if (!showOnStart) app.dock?.hide()
+    if (shouldOfferLogin(settings, app.isPackaged)) app.setLoginItemSettings({ openAtLogin: true })
 
     const logTiming = process.env['SAP_TIMING'] === '1'
     let pressedAt: number | null = null
@@ -89,10 +118,83 @@ if (!app.requestSingleInstanceLock()) {
       onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
     })
 
+    const plans = createPlansRepo(db, saves)
+    const navigation = createNavigation()
+
+    function openToday(): void {
+      navigation.request('today')
+      main.show()
+      main.send(CHANNELS.appNavigate, 'today')
+    }
+
+    const trayIcon = nativeImage.createFromPath(trayIconPath)
+    trayIcon.setTemplateImage(true)
+    tray = new Tray(trayIcon)
+    tray.setToolTip('Save and Plan')
+    // Built on each click so the Today count is current.
+    const popUpTrayMenu = (): void => {
+      const today = plans.today(localDay(new Date()))
+      const menu = Menu.buildFromTemplate(
+        trayTemplate(
+          {
+            left: today.plans.length
+              ? today.plans.reduce((n, b) => n + b.items.filter((i) => !i.done).length, 0)
+              : null,
+            openAtLogin: app.getLoginItemSettings().openAtLogin,
+            canSetLogin: app.isPackaged
+          },
+          {
+            open: () => main.show(),
+            saveLink: () => saveWindow.open(null),
+            openToday,
+            toggleLogin: () =>
+              app.setLoginItemSettings({ openAtLogin: !app.getLoginItemSettings().openAtLogin }),
+            quit: () => app.quit()
+          }
+        )
+      )
+      tray?.popUpContextMenu(menu)
+    }
+    tray.on('click', popUpTrayMenu)
+    tray.on('right-click', popUpTrayMenu)
+    // Held so a shown notification is not collected before its click arrives.
+    const shown = new Set<Notification>()
+
+    const reminders = createReminderScheduler({
+      check() {
+        const now = new Date()
+        const today = plans.today(localDay(now))
+        for (const block of dueReminders(plans.reminderRows(), today, localTime(now))) {
+          // Marked first, so a notification that throws is not retried every minute.
+          plans.markReminded(block.plan.id, today.day)
+          try {
+            const notification = new Notification(reminderText(block))
+            shown.add(notification)
+            notification.on('click', () => {
+              shown.delete(notification)
+              openToday()
+            })
+            notification.on('close', () => shown.delete(notification))
+            notification.show()
+          } catch (error) {
+            console.error('reminder failed', error)
+          }
+        }
+      },
+      every(ms, fn) {
+        const timer = setInterval(fn, ms)
+        return () => clearInterval(timer)
+      },
+      onResume(fn) {
+        powerMonitor.on('resume', fn)
+        return () => powerMonitor.off('resume', fn)
+      }
+    })
+
     const keyword = createKeywordSearch(db)
     registerIpc({
       saves,
-      plans: createPlansRepo(db, saves),
+      plans,
       search: (query) => keyword.search(query),
       mediaRoot,
       queue,
@@ -100,6 +202,7 @@ if (!app.requestSingleInstanceLock()) {
       saveWindow,
       mainWindow: main,
       highlight: createHighlightSlot(),
+      navigation,
       onSaveWindowShown: () => {
         if (logTiming && pressedAt !== null) {
           console.log(`save window shown in ${Math.round(performance.now() - pressedAt)} ms`)
@@ -109,10 +212,12 @@ if (!app.requestSingleInstanceLock()) {
     })
     queue.start()
     shortcuts.start()
+    reminders.start()
 
     app.on('activate', () => main.show())
     app.on('will-quit', () => {
       globalShortcut.unregisterAll()
+      reminders.stop()
       queue.stop()
       model.stop()
       db.close()

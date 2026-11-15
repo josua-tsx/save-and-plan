@@ -33,6 +33,8 @@ export interface Plan {
   startDay: string
   endDay: string
   dailyMinutes: number | null
+  /** Local HH:MM, 24-hour. */
+  reminderTime: string
   createdAt: string
 }
 
@@ -76,6 +78,7 @@ export interface CreatePlanInput {
   startDay: string
   endDay: string
   dailyMinutes: number | null
+  reminderTime: string
   saveIds: string[]
 }
 

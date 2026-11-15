@@ -19,6 +19,7 @@ const plan: PlanDays = {
     startDay: '2026-11-14',
     endDay: '2026-11-17',
     dailyMinutes: null,
+    reminderTime: '09:00',
     createdAt: ''
   },
   days: [

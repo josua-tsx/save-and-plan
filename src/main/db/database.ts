@@ -120,7 +120,8 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX plan_items_day ON plan_items(day);
   CREATE INDEX plan_items_save ON plan_items(save_id);
-  `
+  `,
+  `ALTER TABLE plans ADD COLUMN reminded_day TEXT;`
 ]
 
 export function openDatabase(filePath: string): Database.Database {

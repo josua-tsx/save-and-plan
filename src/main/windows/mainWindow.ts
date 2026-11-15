@@ -5,11 +5,15 @@ export interface MainWindow {
   show(): void
   send(channel: string, payload: unknown): void
   isVisible(): boolean
+  onClosed(fn: () => void): void
+  onShown(fn: () => void): void
 }
 
 /** Closing the main window destroys it; `show` builds it again. The app keeps running without it. */
-export function createMainWindow(): MainWindow {
+export function createMainWindow({ showOnStart }: { showOnStart: boolean }): MainWindow {
   let window: BrowserWindow | null = null
+  const closed: (() => void)[] = []
+  const shown: (() => void)[] = []
 
   function build(): BrowserWindow {
     const created = new BrowserWindow({
@@ -30,8 +34,10 @@ export function createMainWindow(): MainWindow {
       }
     })
     created.once('ready-to-show', () => created.show())
+    created.on('show', () => shown.forEach((fn) => fn()))
     created.on('closed', () => {
       window = null
+      closed.forEach((fn) => fn())
     })
     // The library never navigates away or opens child windows.
     created.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -40,9 +46,11 @@ export function createMainWindow(): MainWindow {
     return created
   }
 
-  window = build()
+  if (showOnStart) window = build()
 
   return {
+    onClosed: (fn) => void closed.push(fn),
+    onShown: (fn) => void shown.push(fn),
     isVisible: () => window?.isVisible() ?? false,
     send: (channel, payload) => window?.webContents.send(channel, payload),
     show() {
