@@ -24,6 +24,30 @@ test('instagramPostUrl gives the form Instagram previews for', () => {
   )
   expect(instagramPostUrl('https://www.instagram.com/ivanfitteds/')).toBeNull()
   expect(instagramPostUrl('https://www.instagram.com/')).toBeNull()
+  expect(instagramPostUrl('https://www.instagram.com/share/reel/BAHf3yw0tW/')).toBeNull()
+  expect(instagramPostUrl('https://www.instagram.com/reels/audio/1234567890/')).toBeNull()
+})
+
+test('a share link follows its redirect to the post', async () => {
+  const fetch = vi.fn<Fetcher>(async (url) =>
+    String(url).includes('/share/')
+      ? fakeResponse('', { url: 'https://www.instagram.com/reel/Dftx2QjvrQA/?igsh=abc' })
+      : fakeResponse(PAGE, { url: String(url) })
+  )
+  const result = await extractInstagram('https://www.instagram.com/share/reel/BAHf3yw0tW/', fetch)
+  expect(result.author).toBe('ivanPOVs')
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    'https://www.instagram.com/share/reel/BAHf3yw0tW/',
+    'https://www.instagram.com/reel/Dftx2QjvrQA/'
+  ])
+})
+
+test('a share link that lands nowhere gives nothing', async () => {
+  const fetch: Fetcher = async () =>
+    fakeResponse('', { url: 'https://www.instagram.com/accounts/login/' })
+  expect(await extractInstagram('https://www.instagram.com/share/reel/BAHf3yw0tW/', fetch)).toEqual(
+    { noPage: true }
+  )
 })
 
 test('reads the author, caption, and image as the Facebook crawler', async () => {
