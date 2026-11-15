@@ -5,6 +5,8 @@ import { Icon, type IconName } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
 import { PLATFORM_LABELS, groupBySource, mediaUrl, photoOf } from './lib/format'
 import { singleImage } from './lib/images'
+import { emptyMessage, filterSaves, type LibraryFilter, type StatusFilter } from './lib/library'
+import { LibraryToolbar, SearchField } from './LibraryToolbar'
 import { SaveCard } from './SaveCard'
 import { ShortcutBanner } from './ShortcutBanner'
 import './library.css'
@@ -14,6 +16,7 @@ type View = { kind: 'home' } | { kind: 'library'; platform: Platform | null }
 
 const DEFAULT_ACCELERATOR = 'Control+Alt+S'
 const MESSAGE_MS = 3000
+const SEARCH_DELAY_MS = 150
 
 export function MainView(): React.JSX.Element {
   const [saves, setSaves] = useState<Save[] | null>(null)
@@ -21,6 +24,9 @@ export function MainView(): React.JSX.Element {
   const [view, setView] = useState<View>({ kind: 'home' })
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<StatusFilter>('any')
+  const [ranked, setRanked] = useState<string[] | null>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
 
   useEffect(() => {
@@ -91,12 +97,29 @@ export function MainView(): React.JSX.Element {
     }
   }, [])
 
+  // Reruns when the list changes, so a save whose text just arrived can match.
+  useEffect(() => {
+    if (!query.trim()) return
+    let current = true
+    const timer = setTimeout(() => {
+      void window.api.saves.search(query).then((ids) => {
+        if (current) setRanked(ids)
+      })
+    }, SEARCH_DELAY_MS)
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [query, saves])
+
   const sources = useMemo(() => groupBySource(saves ?? []), [saves])
   const accelerator = shortcut?.accelerator ?? DEFAULT_ACCELERATOR
-  const shown =
-    view.kind === 'library' && view.platform
-      ? (sources.find((s) => s.platform === view.platform)?.saves ?? [])
-      : (saves ?? [])
+  const filter: LibraryFilter = {
+    query,
+    status,
+    platform: view.kind === 'library' ? view.platform : null
+  }
+  const shown = filterSaves(saves ?? [], filter, query.trim() ? ranked : null)
 
   function isSelected(candidate: View): boolean {
     if (candidate.kind === 'home') return view.kind === 'home'
@@ -167,6 +190,16 @@ export function MainView(): React.JSX.Element {
               <span className="toolbar-meta tabular">{shown.length}</span>
             </>
           )}
+          {view.kind === 'home' && (
+            <div className="toolbar-end">
+              <SearchField
+                compact
+                query={query}
+                onQuery={setQuery}
+                onEnter={() => setView({ kind: 'library', platform: null })}
+              />
+            </div>
+          )}
         </div>
 
         <div className="banners">
@@ -178,6 +211,16 @@ export function MainView(): React.JSX.Element {
           )}
         </div>
 
+        {view.kind === 'library' && (
+          <LibraryToolbar
+            filter={filter}
+            platforms={sources.map((source) => source.platform)}
+            onQuery={setQuery}
+            onStatus={setStatus}
+            onPlatform={(platform) => setView({ kind: 'library', platform })}
+          />
+        )}
+
         {saves &&
           (view.kind === 'home' ? (
             <HomeView
@@ -188,7 +231,7 @@ export function MainView(): React.JSX.Element {
             />
           ) : shown.length === 0 ? (
             <p className="empty">
-              No saves yet. Copy a link and press {formatAccelerator(accelerator)}.
+              {emptyMessage(filter, saves.length, formatAccelerator(accelerator))}
             </p>
           ) : (
             <div className="grid library-grid">

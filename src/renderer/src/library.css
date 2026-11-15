@@ -534,3 +534,78 @@ img.sidebar-thumb {
     background: var(--control);
   }
 }
+
+/* Search */
+
+.toolbar-end {
+  margin-left: auto;
+}
+
+.library-filters {
+  display: flex;
+  gap: 8px;
+  padding: 0 32px 20px;
+}
+
+.search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: calc(var(--r-xl) - 1px);
+  background: var(--fill);
+  cursor: text;
+}
+
+.search .icon {
+  flex: none;
+  color: var(--label3);
+}
+
+.search-field {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  outline: none;
+}
+
+.search-field::placeholder {
+  color: var(--label3);
+}
+
+.search-field::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.search-compact {
+  flex: none;
+  width: 300px;
+  height: 30px;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: var(--r-control);
+  -webkit-app-region: no-drag;
+}
+
+.search-compact .search-field {
+  font-size: 13px;
+}
+
+.filter-menu {
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r-xl) - 1px);
+  background: var(--control);
+  font-size: 13px;
+}

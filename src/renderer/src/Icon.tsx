@@ -4,7 +4,8 @@ const PATHS = {
   house: 'M2.5 7.5 8 3l5.5 4.5M4 6.5V13h3v-3h2v3h3V6.5',
   bookmark: 'M4.5 2.5h7v11L8 10.5l-3.5 3z',
   link: 'M7 9a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.8.8M9 7a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.8-.8',
-  playRectangle: 'M2 4h12v8H2zM7 6.3v3.4L9.8 8z'
+  playRectangle: 'M2 4h12v8H2zM7 6.3v3.4L9.8 8z',
+  magnifyingglass: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6 14 14'
 }
 
 export type IconName = keyof typeof PATHS
