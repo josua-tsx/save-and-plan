@@ -152,7 +152,10 @@ try {
     await sleep(100)
   }
   const health = await call('/health', null, 1000)
-  console.log('Model available:', JSON.stringify(health.json?.models?.[0]?.available ?? health.json))
+  console.log(
+    'Model available:',
+    JSON.stringify(health.json?.models?.[0]?.available ?? health.json)
+  )
 
   let passed = 0
   for (let run = 1; run <= RUNS; run++) {
