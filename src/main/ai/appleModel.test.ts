@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -39,7 +39,7 @@ const fakeFm: Launch = (path) => {
   servers.push(server)
   const exited = new Promise<void>((resolve) => server.on('close', () => resolve()))
   server.listen(path)
-  return { exited, kill: () => void server.close() }
+  return { pid: 777, exited, kill: () => void server.close() }
 }
 
 beforeEach(() => {
@@ -119,4 +119,31 @@ test('another failure throws with its status', async () => {
   chat = () => ({ status: 503, body: {} })
   model = createAppleModel({ socketPath, launch: fakeFm })
   await expect(model.chat(REQUEST)).rejects.toThrow('Apple model HTTP 503')
+})
+
+test('stops a server left running by a crash', async () => {
+  writeFileSync(`${socketPath}.pid`, '4242')
+  const processes = { isOurServer: vi.fn(() => true), kill: vi.fn() }
+  model = createAppleModel({ socketPath, launch: fakeFm, processes })
+  await model.chat(REQUEST)
+  expect(processes.isOurServer).toHaveBeenCalledWith(4242)
+  expect(processes.kill).toHaveBeenCalledWith(4242)
+  expect(readFileSync(`${socketPath}.pid`, 'utf8')).toBe('777')
+})
+
+test('a recorded pid that is not our server is left alone', async () => {
+  writeFileSync(`${socketPath}.pid`, '4242')
+  const processes = { isOurServer: vi.fn(() => false), kill: vi.fn() }
+  model = createAppleModel({ socketPath, launch: fakeFm, processes })
+  await model.chat(REQUEST)
+  expect(processes.kill).not.toHaveBeenCalled()
+})
+
+test('a chat after stop throws and starts nothing', async () => {
+  const launch = vi.fn(fakeFm)
+  model = createAppleModel({ socketPath, launch })
+  await model.chat(REQUEST)
+  model.stop()
+  await expect(model.chat(REQUEST)).rejects.toThrow('Apple model stopped')
+  expect(launch).toHaveBeenCalledOnce()
 })

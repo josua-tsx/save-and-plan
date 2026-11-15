@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process'
-import { rmSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -19,7 +19,17 @@ export class ModelRefusedError extends Error {
   }
 }
 
-export type Launch = (socketPath: string) => { exited: Promise<void>; kill(): void }
+export type Launch = (socketPath: string) => {
+  pid?: number
+  exited: Promise<void>
+  kill(): void
+}
+
+/** A crash skips `stop`, so the next start looks for the server it left behind. */
+export interface Processes {
+  isOurServer(pid: number): boolean
+  kill(pid: number): void
+}
 
 const FM = '/usr/bin/fm'
 const POLL_MS = 100
@@ -32,8 +42,28 @@ const launchFm: Launch = (socketPath) => {
     child.once('exit', () => resolve())
     child.once('error', () => resolve())
   })
-  return { exited, kill: () => void child.kill() }
+  return { pid: child.pid, exited, kill: () => void child.kill() }
 }
+
+const systemProcesses = (socketPath: string): Processes => ({
+  isOurServer(pid) {
+    try {
+      const command = execFileSync('ps', ['-p', String(pid), '-o', 'command='], {
+        encoding: 'utf8'
+      })
+      return command.includes(`fm serve --socket ${socketPath}`)
+    } catch {
+      return false
+    }
+  },
+  kill(pid) {
+    try {
+      process.kill(pid)
+    } catch {
+      // Already gone.
+    }
+  }
+})
 
 function parseJson(bytes: Buffer): unknown {
   try {
@@ -78,19 +108,36 @@ function call(
 export function createAppleModel({
   socketPath,
   launch = launchFm,
-  startTimeoutMs = 10_000
+  startTimeoutMs = 10_000,
+  processes = systemProcesses(socketPath)
 }: {
   socketPath: string
   launch?: Launch
   startTimeoutMs?: number
+  processes?: Processes
 }): { chat: Chat; stop(): void } {
+  const pidFile = `${socketPath}.pid`
   let server: ReturnType<Launch> | null = null
   let starting: Promise<void> | null = null
+  let stopped = false
+
+  function stopLeftover(): void {
+    let pid: number
+    try {
+      pid = Number(readFileSync(pidFile, 'utf8'))
+    } catch {
+      return
+    }
+    if (Number.isInteger(pid) && pid > 0 && processes.isOurServer(pid)) processes.kill(pid)
+    rmSync(pidFile, { force: true })
+  }
 
   async function start(): Promise<void> {
+    stopLeftover()
     rmSync(socketPath, { force: true })
     const proc = launch(socketPath)
     server = proc
+    if (proc.pid) writeFileSync(pidFile, String(proc.pid))
     void proc.exited.then(() => {
       if (server === proc) server = null
     })
@@ -109,6 +156,7 @@ export function createAppleModel({
   }
 
   function ready(): Promise<void> {
+    if (stopped) return Promise.reject(new Error('Apple model stopped'))
     if (!starting && server) return Promise.resolve()
     starting ??= start().finally(() => {
       starting = null
@@ -150,8 +198,10 @@ export function createAppleModel({
       return content
     },
     stop() {
+      stopped = true
       server?.kill()
       server = null
+      rmSync(pidFile, { force: true })
     }
   }
 }
