@@ -92,3 +92,13 @@ export interface ShortcutState {
   accelerator: string
   registered: boolean
 }
+
+/** What the settings window may know about the Gemini key. The key itself never leaves main. */
+export interface GeminiKeyState {
+  set: boolean
+  /** Gemini refused the saved key on the last request. */
+  rejected: boolean
+}
+
+export type SetGeminiKeyResult =
+  { ok: true; state: GeminiKeyState } | { ok: false; reason: 'invalid' | 'unavailable' }

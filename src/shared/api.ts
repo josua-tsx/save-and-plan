@@ -2,6 +2,8 @@ import type {
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
+  GeminiKeyState,
+  SetGeminiKeyResult,
   PlanDays,
   Platform,
   Save,
@@ -63,6 +65,13 @@ export interface Api {
     get(): Promise<ShortcutState>
     set(accelerator: string): Promise<ShortcutState>
   }
+  settings: {
+    openWindow(): void
+    geminiKeyState(): Promise<GeminiKeyState>
+    /** Never returns the key. Only the settings window may call this and `clearGeminiKey`. */
+    setGeminiKey(key: string): Promise<SetGeminiKeyResult>
+    clearGeminiKey(): Promise<GeminiKeyState>
+  }
   app: {
     /** The view a notification click asked for, once. The library asks after every load. */
     takeNavigation(): Promise<'today' | null>
@@ -96,6 +105,10 @@ export const CHANNELS = {
   saveWindowShown: 'saveWindow:shown',
   shortcutGet: 'shortcut:get',
   shortcutSet: 'shortcut:set',
+  settingsOpen: 'settings:open',
+  settingsGeminiKeyState: 'settings:geminiKeyState',
+  settingsSetGeminiKey: 'settings:setGeminiKey',
+  settingsClearGeminiKey: 'settings:clearGeminiKey',
   appTakeNavigation: 'app:takeNavigation',
   appNavigate: 'app:navigate'
 } as const
