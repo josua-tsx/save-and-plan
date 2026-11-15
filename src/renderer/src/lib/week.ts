@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from '@shared/days'
-import type { PlanDay, TodayItem } from '@shared/types'
+import { itemMinutes } from '@shared/spread'
+import type { PlanDay, Save, TodayItem } from '@shared/types'
 
 export function weekCount(days: PlanDay[]): number {
   return Math.max(1, Math.ceil(days.length / 7))
@@ -65,4 +66,10 @@ export function dayFill(day: PlanDay, budget: number | null): number {
     return day.items.length ? day.items.filter((entry) => entry.done).length / day.items.length : 0
   }
   return Math.min(day.items.reduce((sum, entry) => sum + entry.minutes, 0) / budget, 1)
+}
+
+/** A shelf save as a card. Its id is prefixed so it never collides with a plan item's. */
+export function shelfItem(save: Save): TodayItem {
+  const { minutes, guessed } = itemMinutes(save.durationSeconds)
+  return { id: `save:${save.id}`, save, done: false, minutes, guessed, rolledFrom: null }
 }

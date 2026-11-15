@@ -132,8 +132,11 @@ describe('sheet copy', () => {
 })
 
 describe('week copy', () => {
-  const entry = (minutes: number, guessed: boolean) => ({ minutes, guessed })
-  const day = (...lengths: { minutes: number; guessed: boolean }[]) =>
+  const entry = (minutes: number, guessed: boolean): { minutes: number; guessed: boolean } => ({
+    minutes,
+    guessed
+  })
+  const day = (...lengths: { minutes: number; guessed: boolean }[]): PlanDay =>
     ({ day: '2026-11-15', items: lengths }) as unknown as PlanDay
 
   it('day totals read as the design copy says', () => {

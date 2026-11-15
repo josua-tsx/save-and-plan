@@ -16,10 +16,15 @@ import { NewPlanSheet } from './NewPlanSheet'
 import { SelectionBar } from './SelectionBar'
 import { ShortcutBanner } from './ShortcutBanner'
 import { TodayBar, TodayView } from './TodayView'
+import { WeekView } from './WeekView'
 import './library.css'
 
 /** `platform: null` is All saves. */
-type View = { kind: 'home' } | { kind: 'today' } | { kind: 'library'; platform: Platform | null }
+type View =
+  | { kind: 'home' }
+  | { kind: 'today' }
+  | { kind: 'week'; planId: string }
+  | { kind: 'library'; platform: Platform | null }
 
 const DEFAULT_ACCELERATOR = 'Control+Alt+S'
 const MESSAGE_MS = 3000
@@ -190,6 +195,7 @@ export function MainView(): React.JSX.Element {
   }
 
   function isSelected(candidate: View): boolean {
+    if (candidate.kind === 'week') return view.kind === 'week' && view.planId === candidate.planId
     if (candidate.kind !== 'library') return view.kind === candidate.kind
     return view.kind === 'library' && view.platform === candidate.platform
   }
@@ -265,21 +271,15 @@ export function MainView(): React.JSX.Element {
             today?.plans.length ? leftLabel(leftToday) : undefined
           )}
           {today?.running.map((entry) => (
-            <button
-              key={entry.plan.id}
-              type="button"
-              className="sidebar-row"
-              onClick={() => setView({ kind: 'today' })}
-            >
-              <Icon name="calendar" />
-              <span className="sidebar-row-label">{entry.plan.name}</span>
-            </button>
+            <Fragment key={entry.plan.id}>
+              {row({ kind: 'week', planId: entry.plan.id }, entry.plan.name, 'calendar')}
+            </Fragment>
           ))}
         </div>
       </nav>
 
       <main className="content">
-        <div className="toolbar">
+        <div className={view.kind === 'week' ? 'toolbar toolbar-hidden' : 'toolbar'}>
           {view.kind === 'library' && (
             <>
               <h1 className="screen-title">
@@ -329,6 +329,13 @@ export function MainView(): React.JSX.Element {
             />
           ) : view.kind === 'today' ? (
             today && <TodayView today={today} onPlanThese={planThese} />
+          ) : view.kind === 'week' ? (
+            <WeekView
+              planId={view.planId}
+              saves={saves}
+              today={today?.day ?? localDay(new Date())}
+              onMissing={() => setView({ kind: 'today' })}
+            />
           ) : shown.length === 0 && pending ? null : shown.length === 0 ? (
             <p className="empty">
               {emptyMessage(filter, saves.length, formatAccelerator(accelerator))}
