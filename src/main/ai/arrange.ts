@@ -1,5 +1,4 @@
 import { addDays, weekdayLong } from '@shared/days'
-import { saveName } from '@shared/names'
 import { itemMinutes } from '@shared/spread'
 import type { ArrangeResult, Placement, PlanDays, TodayItem } from '@shared/types'
 import type { PlansRepo } from '../db/plans'
@@ -40,7 +39,8 @@ export function buildArrangeRequest(
     const { minutes, guessed } = itemMinutes(item.save.durationSeconds)
     const note = item.save.note.trim() || 'none'
     const length = guessed ? 'unknown' : `${minutes} minutes`
-    return `- i${i + 1}: ${saveName(item.save)}. Note: ${note}. Length: ${length}.`
+    const name = item.save.title ?? item.save.caption ?? item.save.summary ?? 'Untitled'
+    return `- i${i + 1}: ${name}. Note: ${note}. Length: ${length}.`
   })
   const user = [
     `Instruction: ${instruction}`,
@@ -82,6 +82,9 @@ export function parseArrangement(content: string, request: ArrangeRequest): Plac
 }
 
 export const MAX_INSTRUCTION = 300
+
+const samePlacements = (a: Placement[], b: Placement[]): boolean =>
+  a.length === b.length && a.every((p, i) => p.itemId === b[i].itemId && p.day === b[i].day)
 const MAX_ITEMS = 100
 
 export interface Arranger {
@@ -134,6 +137,8 @@ export function createArranger(deps: {
         signal: controller.signal
       })
       if (controller.signal.aborted) return { ok: false, error: 'stopped' }
+      if (!samePlacements(plans.placements(planId), snapshot))
+        return { ok: false, error: 'invalid' }
       const placements = answer === null ? null : parseArrangement(answer, request)
       if (!placements || !plans.arrange(planId, placements, today())) {
         return { ok: false, error: 'invalid' }

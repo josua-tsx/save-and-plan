@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ArrangeResult } from '@shared/types'
 import { Icon } from './Icon'
 import { arrangeMessage } from './lib/arrange'
 
@@ -15,13 +16,32 @@ export function ArrangePill({ planId, onRunning }: Props): React.JSX.Element {
   const [mode, setMode] = useState<Mode>('idle')
   const [instruction, setInstruction] = useState('')
   const [message, setMessage] = useState<string | null>(null)
+  // Bumped by close, so an answer arriving after it is ignored.
+  const run = useRef(0)
+  const running = useRef(false)
+
+  useEffect(
+    () => () => {
+      if (running.current) window.api.plans.stopArrange(planId)
+    },
+    [planId]
+  )
 
   async function arrange(): Promise<void> {
     if (!instruction.trim()) return
+    const mine = ++run.current
+    running.current = true
     setMode('running')
     setMessage(null)
     onRunning(true)
-    const result = await window.api.plans.arrange(planId, instruction)
+    let result: ArrangeResult
+    try {
+      result = await window.api.plans.arrange(planId, instruction)
+    } catch {
+      result = { ok: false, error: 'offline' }
+    }
+    if (mine !== run.current) return
+    running.current = false
     onRunning(false)
     if (result.ok) return setMode('arranged')
     setMode('open')
@@ -35,7 +55,12 @@ export function ArrangePill({ planId, onRunning }: Props): React.JSX.Element {
   }
 
   function close(): void {
-    if (mode === 'running') window.api.plans.stopArrange(planId)
+    run.current++
+    if (running.current) {
+      running.current = false
+      window.api.plans.stopArrange(planId)
+      onRunning(false)
+    }
     setMode('idle')
     setMessage(null)
   }

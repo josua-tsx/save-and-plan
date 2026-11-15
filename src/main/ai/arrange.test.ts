@@ -125,6 +125,16 @@ describe('buildArrangeRequest', () => {
   })
 })
 
+describe('buildArrangeRequest without a title', () => {
+  it('an untitled save sends no part of its URL', () => {
+    const bare = item('item-z', {}, { title: null, url: 'https://example.com/p?token=abc' })
+    const request = buildArrangeRequest([bare], ['2026-11-16'], 'go')
+    expect(request.user).toContain('- i1: Untitled.')
+    expect(request.user).not.toContain('example.com')
+    expect(request.user).not.toContain('token')
+  })
+})
+
 describe('parseArrangement', () => {
   const days = ['2026-11-16', '2026-11-17']
   const request = buildArrangeRequest(items(2), days, 'go')
@@ -255,6 +265,26 @@ describe('createArranger', () => {
     expect(await a.arrange(planId, '   ')).toEqual({ ok: false, error: 'invalid' })
     expect(await a.arrange(planId, 'x'.repeat(301))).toEqual({ ok: false, error: 'invalid' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('a plan edited during the request is left as edited', async () => {
+    const [first] = plans.placements(planId)
+    let release: () => void = () => {}
+    const fetch: Fetcher = async () => {
+      await new Promise<void>((resolve) => (release = resolve))
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '{"i1":"2026-11-15","i2":"2026-11-15"}' }] } }]
+        })
+      )
+    }
+    const pending = arranger(fetch).arrange(planId, 'go')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    plans.move(first.itemId, '2026-11-17', 0, TODAY)
+    const edited = plans.placements(planId)
+    release()
+    expect(await pending).toEqual({ ok: false, error: 'invalid' })
+    expect(plans.placements(planId)).toEqual(edited)
   })
 
   it('stop leaves the plan alone', async () => {
