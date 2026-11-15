@@ -6,6 +6,8 @@ import type {
   CreatePlanInput,
   CreatePlanResult,
   Plan,
+  PlanDay,
+  PlanDays,
   TodayItem,
   TodayPlan,
   TodayView
@@ -25,6 +27,11 @@ export interface PlansRepo {
   rollForward(today: string): void
   /** Rolls forward first, so a day the app was closed for never strands an item. */
   today(today: string): TodayView
+  get(planId: string, today: string): PlanDays | null
+  /** Refuses done items, past days, and days outside the plan's 60-day limit. */
+  move(itemId: string, day: string, index: number, today: string): boolean
+  add(planId: string, saveId: string, day: string, index: number, today: string): boolean
+  remove(itemId: string): boolean
 }
 
 interface PlanRow {
@@ -104,6 +111,74 @@ export function createPlansRepo(
      WHERE p.start_day <= ? AND i.done = 0
      GROUP BY p.id ORDER BY p.created_at, p.rowid`
   )
+
+  const itemById = db.prepare<[string], ItemRow>('SELECT * FROM plan_items WHERE id = ?')
+  const planItems = db.prepare<[string], ItemRow>(
+    'SELECT * FROM plan_items WHERE plan_id = ? ORDER BY day, position'
+  )
+  const dayIds = db.prepare<[string, string], { id: string }>(
+    'SELECT id FROM plan_items WHERE plan_id = ? AND day = ? ORDER BY position'
+  )
+  const placeItem = db.prepare('UPDATE plan_items SET day = ?, position = ? WHERE id = ?')
+  const setEnd = db.prepare('UPDATE plans SET end_day = ?, updated_at = ? WHERE id = ?')
+  const deleteItem = db.prepare('DELETE FROM plan_items WHERE id = ?')
+  const inPlan = db.prepare('SELECT 1 FROM plan_items WHERE plan_id = ? AND save_id = ?')
+
+  function placeable(plan: PlanRow, day: string, today: string): boolean {
+    return (
+      isDay(day) &&
+      day >= today &&
+      day >= plan.start_day &&
+      daysBetween(plan.start_day, day) < MAX_DAYS
+    )
+  }
+
+  function renumber(planId: string, day: string): void {
+    dayIds.all(planId, day).forEach((row, i) => placeItem.run(day, i, row.id))
+  }
+
+  /** Puts the item at `index` on `day`, closes the gap it left, and stretches the end day. */
+  function place(plan: PlanRow, itemId: string, from: string, day: string, index: number): void {
+    const ids = dayIds
+      .all(plan.id, day)
+      .map((row) => row.id)
+      .filter((id) => id !== itemId)
+    ids.splice(Math.min(Math.max(index, 0), ids.length), 0, itemId)
+    ids.forEach((id, i) => placeItem.run(day, i, id))
+    if (from !== day) renumber(plan.id, from)
+    if (day > plan.end_day) setEnd.run(day, now().toISOString(), plan.id)
+  }
+
+  const move = db.transaction(
+    (itemId: string, day: string, index: number, today: string): boolean => {
+      const item = itemById.get(itemId)
+      if (!item || item.done) return false
+      const plan = planById.get(item.plan_id)!
+      if (!placeable(plan, day, today)) return false
+      place(plan, itemId, item.day, day, index)
+      return true
+    }
+  )
+
+  const add = db.transaction(
+    (planId: string, saveId: string, day: string, index: number, today: string): boolean => {
+      const plan = planById.get(planId)
+      if (!plan || !saves.get(saveId) || inPlan.get(planId, saveId)) return false
+      if (!placeable(plan, day, today)) return false
+      const itemId = randomUUID()
+      insertItem.run(itemId, planId, saveId, day, Number.MAX_SAFE_INTEGER)
+      place(plan, itemId, day, day, index)
+      return true
+    }
+  )
+
+  const remove = db.transaction((itemId: string): boolean => {
+    const item = itemById.get(itemId)
+    if (!item) return false
+    deleteItem.run(itemId)
+    renumber(item.plan_id, item.day)
+    return true
+  })
 
   function create(input: CreatePlanInput): CreatePlanResult {
     if (!valid(input, localDay(now()))) return { ok: false, error: 'invalid' }
@@ -202,8 +277,34 @@ export function createPlansRepo(
     }
   }
 
+  function get(planId: string, day: string): PlanDays | null {
+    rollForward(day)
+    const row = planById.get(planId)
+    if (!row) return null
+    const rows = planItems.all(planId)
+    const last = [row.end_day, day, ...rows.map((item) => item.day)].reduce((a, b) =>
+      a > b ? a : b
+    )
+    const days: PlanDay[] = Array.from(
+      { length: daysBetween(row.start_day, last) + 1 },
+      (_, i) => ({
+        day: addDays(row.start_day, i),
+        items: []
+      })
+    )
+    for (const item of rows) {
+      const entry = toItem(item)
+      if (entry) days[daysBetween(row.start_day, item.day)]?.items.push(entry)
+    }
+    return { plan: toPlan(row), days }
+  }
+
   return {
     create,
+    get,
+    move,
+    add,
+    remove,
     setDone(itemId, done) {
       setItemDone.run(done ? 1 : 0, done ? now().toISOString() : null, itemId)
     },
