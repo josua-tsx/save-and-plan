@@ -224,7 +224,7 @@ What this decides:
 - With Wi-Fi off, search still returns keyword matches.
 - Results appear within 500 ms after the query embedding returns.
 
-**Keyword search result, 2026-11-15:** checked in the running app on 14 real saves. Typing "rick" on Home and pressing Enter opens All saves with Rick Astley's video as the only result. "semis", a word found only in a screenshot's image text, finds that save. Keyword search over 5,000 saves takes under 100 ms in the tests. Not run by hand: the Done filter with a query and Escape clearing the field. The test tool couldn't send keys or pick a menu item in the app, and unit tests cover both. Embeddings, merged search and the offline fallback wait on gate B.
+**Keyword search result, 2026-11-15:** checked in the running app on 14 real saves. Typing "rick" on Home and pressing Enter opens All saves with Rick Astley's video as the only result. "semis", a word found only in a screenshot's image text, finds that save. Keyword search over 5,000 saves takes under 100 ms in the tests. The owner checked the Done filter with a query and Escape clearing the field by hand. Embeddings, merged search and the offline fallback wait on gate B.
 
 ### Phase 5: plan saves across days
 
