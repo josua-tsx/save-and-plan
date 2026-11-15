@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { Save, TodayPlan } from '@shared/types'
+import type { PlanDay, Save, TodayPlan } from '@shared/types'
 import { spreadByCount, spreadByTime } from '@shared/spread'
 import {
+  dayTotalLabel,
+  weekLabel,
   formatMinutes,
   leftLabel,
   overflowNote,
@@ -126,5 +128,19 @@ describe('sheet copy', () => {
     expect(overflowNote(0)).toBeNull()
     expect(overflowNote(1)).toBe('Runs 1 day past your end date')
     expect(overflowNote(2)).toBe('Runs 2 days past your end date')
+  })
+})
+
+describe('week copy', () => {
+  const entry = (minutes: number, guessed: boolean) => ({ minutes, guessed })
+  const day = (...lengths: { minutes: number; guessed: boolean }[]) =>
+    ({ day: '2026-11-15', items: lengths }) as unknown as PlanDay
+
+  it('day totals read as the design copy says', () => {
+    expect(dayTotalLabel(day(entry(15, false)), 45)).toBe('15 / 45')
+    expect(dayTotalLabel(day(entry(10, false), entry(15, true)), 45)).toBe('about 25 / 45')
+    expect(dayTotalLabel(day(entry(30, false)), null)).toBe('30 min')
+    expect(dayTotalLabel(day(entry(15, true)), null)).toBe('about 15 min')
+    expect(weekLabel(0, 2)).toBe('Week 1 of 2')
   })
 })
