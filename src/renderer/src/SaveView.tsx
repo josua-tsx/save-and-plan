@@ -4,12 +4,18 @@ import { Icon } from './Icon'
 import { PLATFORM_LABELS } from './lib/format'
 import './save.css'
 
+const ERRORS = {
+  invalid_url: 'Enter a valid link',
+  invalid_image: "That image can't be saved. Use a PNG, JPEG, GIF, or WebP.",
+  failed: "Couldn't save. Try again."
+}
+
 export function SaveView(): React.JSX.Element {
   const [url, setUrl] = useState('')
   // Known only for the link the window opened with; editing the link clears it.
   const [platform, setPlatform] = useState<Platform | null>(null)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<'invalid_url' | 'failed' | null>(null)
+  const [error, setError] = useState<keyof typeof ERRORS | null>(null)
   const invalid = error === 'invalid_url'
   const linkRef = useRef<HTMLInputElement>(null)
   const noteRef = useRef<HTMLInputElement>(null)
@@ -84,7 +90,7 @@ export function SaveView(): React.JSX.Element {
       />
       <div className="save-footer">
         <span className="save-error" id="save-error" role={error ? 'alert' : undefined}>
-          {error && (invalid ? 'Enter a valid link' : "Couldn't save. Try again.")}
+          {error && ERRORS[error]}
         </span>
         <button type="submit" className="save-submit">
           Save ↵

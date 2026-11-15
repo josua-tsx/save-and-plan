@@ -1,10 +1,10 @@
-import type { CreateLinkResult, Platform, Save, ShortcutState } from './types'
+import type { CreateSaveResult, Platform, Save, ShortcutState } from './types'
 
 /** Everything a window can ask the main process to do. Exposed as `window.api`. */
 export interface Api {
   saves: {
     list(): Promise<Save[]>
-    createLink(input: { url: string; note: string }): Promise<CreateLinkResult>
+    createLink(input: { url: string; note: string }): Promise<CreateSaveResult>
     openOriginal(id: string): Promise<void>
     /** Fires after any save is created or found again. Reload, then call `takeHighlight`. */
     onChanged(cb: () => void): () => void

@@ -1,11 +1,29 @@
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import type { CreateLinkResult, Platform, Save } from '@shared/types'
+import type { CreateSaveResult, Platform, Save } from '@shared/types'
 import { parseLink, type ParsedLink } from '../links/parseLink'
 import { detectPlatform } from '../links/platform'
 
+/** Fields extraction fills in. Each given field overwrites; omitted ones keep their value. */
+export interface SaveFields {
+  title?: string
+  author?: string
+  caption?: string
+  durationSeconds?: number
+  thumbnailPath?: string
+}
+
+export type CreateScreenshotResult = CreateSaveResult & { attached?: boolean }
+
 export interface SavesRepo {
-  createLink(input: { url: string; note: string }): CreateLinkResult
+  createLink(input: { url: string; note: string }): CreateSaveResult
+  createScreenshot(input: {
+    url: string
+    note: string
+    screenshotPath: string
+  }): CreateScreenshotResult
+  applyExtraction(id: string, fields: SaveFields): void
+  setStatus(id: string, status: Save['status']): void
   list(): Save[]
   get(id: string): Save | null
 }
@@ -18,7 +36,10 @@ interface SaveRow {
   note: string
   title: string | null
   author: string | null
+  caption: string | null
+  duration_seconds: number | null
   thumbnail_path: string | null
+  screenshot_path: string | null
   status: Save['status']
   done: number
   created_at: string
@@ -26,7 +47,8 @@ interface SaveRow {
 }
 
 const COLUMNS =
-  'id, kind, url, platform, note, title, author, thumbnail_path, status, done, created_at, updated_at'
+  'id, kind, url, platform, note, title, author, caption, duration_seconds, thumbnail_path, ' +
+  'screenshot_path, status, done, created_at, updated_at'
 
 function toSave(row: SaveRow): Save {
   return {
@@ -37,7 +59,10 @@ function toSave(row: SaveRow): Save {
     note: row.note,
     title: row.title,
     author: row.author,
+    caption: row.caption,
+    durationSeconds: row.duration_seconds,
     thumbnailPath: row.thumbnail_path,
+    screenshotPath: row.screenshot_path,
     status: row.status,
     done: row.done === 1,
     createdAt: row.created_at,
@@ -57,35 +82,68 @@ export function createSavesRepo(
     `SELECT ${COLUMNS} FROM saves ORDER BY created_at DESC, rowid DESC`
   )
   const insert = db.prepare(
-    `INSERT INTO saves (id, kind, url, normalized_url, platform, note, status, created_at, updated_at)
-     VALUES (@id, 'link', @url, @normalizedUrl, @platform, @note, 'ready', @at, @at)`
+    `INSERT INTO saves (id, kind, url, normalized_url, platform, note, screenshot_path, status,
+       created_at, updated_at)
+     VALUES (@id, @kind, @url, @normalizedUrl, @platform, @note, @screenshotPath, 'processing',
+       @at, @at)`
   )
   const setNote = db.prepare('UPDATE saves SET note = ?, updated_at = ? WHERE id = ?')
+  const setScreenshot = db.prepare(
+    'UPDATE saves SET screenshot_path = ?, updated_at = ? WHERE id = ?'
+  )
+  const extraction = db.prepare(
+    `UPDATE saves SET
+       title = coalesce(@title, title),
+       author = coalesce(@author, author),
+       caption = coalesce(@caption, caption),
+       duration_seconds = coalesce(@durationSeconds, duration_seconds),
+       thumbnail_path = coalesce(@thumbnailPath, thumbnail_path),
+       updated_at = @at
+     WHERE id = @id`
+  )
+  const status = db.prepare('UPDATE saves SET status = ?, updated_at = ? WHERE id = ?')
 
   function get(id: string): Save | null {
     const row = byId.get(id)
     return row ? toSave(row) : null
   }
 
-  function write(link: ParsedLink, note: string): CreateLinkResult {
-    const at = now().toISOString()
+  /** Finds the save for `link`, filling its note when that is empty. */
+  function existing(link: ParsedLink, note: string, at: string): SaveRow | undefined {
+    const row = byNormalizedUrl.get(link.normalizedUrl)
+    if (row && !row.note && note) setNote.run(note, at, row.id)
+    return row
+  }
 
-    const existing = byNormalizedUrl.get(link.normalizedUrl)
-    if (existing) {
-      if (!existing.note && note) setNote.run(note, at, existing.id)
-      return { ok: true, save: get(existing.id)!, duplicate: true }
-    }
-
+  function insertSave(
+    kind: Save['kind'],
+    link: ParsedLink | null,
+    note: string,
+    screenshotPath: string | null,
+    at: string
+  ): Save {
     const id = randomUUID()
     insert.run({
       id,
-      url: link.url,
-      normalizedUrl: link.normalizedUrl,
-      platform: detectPlatform(link.url),
+      kind,
+      url: link?.url ?? null,
+      normalizedUrl: link?.normalizedUrl ?? null,
+      platform: link ? detectPlatform(link.url) : 'other',
       note,
+      screenshotPath,
       at
     })
-    return { ok: true, save: get(id)!, duplicate: false }
+    return get(id)!
+  }
+
+  // A full disk or locked file must reach the window as a message, not a dead Enter key.
+  function guarded<T>(label: string, write: () => T): T | { ok: false; error: 'failed' } {
+    try {
+      return db.transaction(write)()
+    } catch (error) {
+      console.error(label, error)
+      return { ok: false, error: 'failed' }
+    }
   }
 
   return {
@@ -94,13 +152,41 @@ export function createSavesRepo(
     createLink({ url, note }) {
       const link = parseLink(url)
       if (!link) return { ok: false, error: 'invalid_url' }
-      try {
-        return write(link, note.trim())
-      } catch (error) {
-        // A full disk or locked file must reach the save window as a message, not a dead Enter key.
-        console.error('Saving a link failed', error)
-        return { ok: false, error: 'failed' }
-      }
+      return guarded('Saving a link failed', (): CreateSaveResult => {
+        const at = now().toISOString()
+        const found = existing(link, note.trim(), at)
+        if (found) return { ok: true, save: get(found.id)!, duplicate: true }
+        return { ok: true, save: insertSave('link', link, note.trim(), null, at), duplicate: false }
+      })
+    },
+    createScreenshot({ url, note, screenshotPath }) {
+      const link = url.trim() ? parseLink(url) : null
+      if (url.trim() && !link) return { ok: false, error: 'invalid_url' }
+      return guarded('Saving a screenshot failed', (): CreateScreenshotResult => {
+        const at = now().toISOString()
+        const found = link && existing(link, note.trim(), at)
+        if (found) {
+          const attached = !found.screenshot_path
+          if (attached) setScreenshot.run(screenshotPath, at, found.id)
+          return { ok: true, save: get(found.id)!, duplicate: true, attached }
+        }
+        const save = insertSave('screenshot', link, note.trim(), screenshotPath, at)
+        return { ok: true, save, duplicate: false }
+      })
+    },
+    applyExtraction(id, fields) {
+      extraction.run({
+        id,
+        title: fields.title ?? null,
+        author: fields.author ?? null,
+        caption: fields.caption ?? null,
+        durationSeconds: fields.durationSeconds ?? null,
+        thumbnailPath: fields.thumbnailPath ?? null,
+        at: now().toISOString()
+      })
+    },
+    setStatus(id, next) {
+      status.run(next, now().toISOString(), id)
     }
   }
 }

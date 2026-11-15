@@ -1,6 +1,6 @@
 import { ipcMain, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
-import type { CreateLinkResult, Save, ShortcutState } from '@shared/types'
+import type { CreateSaveResult, Save, ShortcutState } from '@shared/types'
 import type { SavesRepo } from './db/saves'
 import type { HighlightSlot } from './highlight'
 import { extractUrl } from './links/extractUrl'
@@ -31,7 +31,7 @@ export function registerIpc({
 
   ipcMain.handle(
     CHANNELS.savesCreateLink,
-    (_event, input: { url: string; note: string }): CreateLinkResult => {
+    (_event, input: { url: string; note: string }): CreateSaveResult => {
       const result = saves.createLink({
         url: String(input?.url ?? ''),
         note: String(input?.note ?? '')

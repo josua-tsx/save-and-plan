@@ -12,7 +12,11 @@ interface Props {
   onOpenSource(platform: Platform): void
 }
 
-const ERRORS = { invalid_url: "That isn't a link", failed: "Couldn't save. Try again." }
+const ERRORS = {
+  invalid_url: "That isn't a link",
+  invalid_image: "That image can't be saved. Use a PNG, JPEG, GIF, or WebP.",
+  failed: "Couldn't save. Try again."
+}
 
 export function HomeView({ saves, sources, accelerator, onOpenSource }: Props): React.JSX.Element {
   const [url, setUrl] = useState('')

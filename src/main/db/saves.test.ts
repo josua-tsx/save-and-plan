@@ -18,7 +18,10 @@ test('creates a link save', () => {
     url: 'https://youtu.be/abc123?si=XYZ',
     platform: 'youtube',
     note: 'AI captions tool',
-    status: 'ready',
+    status: 'processing',
+    caption: null,
+    durationSeconds: null,
+    screenshotPath: null,
     done: false,
     createdAt: '2026-11-14T09:00:00.000Z',
     updatedAt: '2026-11-14T09:00:00.000Z'
@@ -73,4 +76,90 @@ test('reports a failed write instead of throwing', () => {
     ok: false,
     error: 'failed'
   })
+})
+
+test('applyExtraction overwrites given fields and keeps the rest', () => {
+  const r = repo.createLink({ url: 'https://example.com/a', note: 'mine' })
+  if (!r.ok) throw new Error('expected ok')
+  repo.applyExtraction(r.save.id, { title: 'A', caption: 'first' })
+  repo.applyExtraction(r.save.id, { caption: 'second', durationSeconds: 213 })
+  expect(repo.get(r.save.id)).toMatchObject({
+    title: 'A',
+    caption: 'second',
+    durationSeconds: 213,
+    note: 'mine'
+  })
+})
+
+test('setStatus changes the status', () => {
+  const r = repo.createLink({ url: 'https://example.com/a', note: '' })
+  if (!r.ok) throw new Error('expected ok')
+  repo.setStatus(r.save.id, 'partial')
+  expect(repo.get(r.save.id)?.status).toBe('partial')
+})
+
+test('createScreenshot without a link makes a screenshot save', () => {
+  const r = repo.createScreenshot({ url: '', note: 'menu', screenshotPath: 'screenshots/x.png' })
+  if (!r.ok) throw new Error('expected ok')
+  expect(r.duplicate).toBe(false)
+  expect(r.save).toMatchObject({
+    kind: 'screenshot',
+    url: null,
+    platform: 'other',
+    note: 'menu',
+    screenshotPath: 'screenshots/x.png',
+    status: 'processing'
+  })
+})
+
+test('createScreenshot with a new link stores the link and platform', () => {
+  const r = repo.createScreenshot({
+    url: 'https://www.instagram.com/p/abc/',
+    note: '',
+    screenshotPath: 'screenshots/x.png'
+  })
+  if (!r.ok) throw new Error('expected ok')
+  expect(r.save).toMatchObject({ kind: 'screenshot', platform: 'instagram' })
+  const again = repo.createLink({ url: 'https://instagram.com/p/abc', note: '' })
+  if (!again.ok) throw new Error('expected ok')
+  expect(again.duplicate).toBe(true)
+})
+
+test('createScreenshot attaches to an existing save that has none', () => {
+  const first = repo.createLink({ url: 'https://www.instagram.com/reels/Dftx2QjvrQA/', note: '' })
+  const shot = repo.createScreenshot({
+    url: 'https://instagram.com/reels/Dftx2QjvrQA',
+    note: 'adobo',
+    screenshotPath: 'screenshots/y.png'
+  })
+  if (!first.ok || !shot.ok) throw new Error('expected ok')
+  expect(shot).toMatchObject({ duplicate: true, attached: true })
+  expect(repo.get(first.save.id)).toMatchObject({
+    screenshotPath: 'screenshots/y.png',
+    note: 'adobo'
+  })
+  expect(repo.list()).toHaveLength(1)
+})
+
+test('createScreenshot does not replace an existing screenshot', () => {
+  const first = repo.createScreenshot({
+    url: 'https://example.com/a',
+    note: '',
+    screenshotPath: 'screenshots/1.png'
+  })
+  const second = repo.createScreenshot({
+    url: 'https://example.com/a',
+    note: '',
+    screenshotPath: 'screenshots/2.png'
+  })
+  if (!first.ok || !second.ok) throw new Error('expected ok')
+  expect(second).toMatchObject({ duplicate: true, attached: false })
+  expect(repo.get(first.save.id)?.screenshotPath).toBe('screenshots/1.png')
+})
+
+test('createScreenshot rejects an invalid link', () => {
+  expect(
+    repo.createScreenshot({ url: 'not a link', note: '', screenshotPath: 'screenshots/x.png' })
+  ).toEqual({ ok: false, error: 'invalid_url' })
+  expect(repo.list()).toEqual([])
 })
