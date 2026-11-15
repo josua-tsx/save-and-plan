@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { waitUntilSettled } from './settle'
+import { orNullAfter, waitUntilSettled } from './settle'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -50,4 +50,21 @@ test('gives up at the time limit', async () => {
   navigate(page, false)
   await vi.advanceTimersByTimeAsync(15_000)
   expect(await result).toBe('timeout')
+})
+
+test('a failed main-frame load stops the wait at once', async () => {
+  const page = new EventEmitter()
+  const result = waitUntilSettled(page, 1_500, 15_000)
+  page.emit('did-fail-load', {}, -3, 'ABORTED', 'https://example.com/ad', false)
+  page.emit('did-fail-load', {}, -105, 'NAME_NOT_RESOLVED', 'https://example.com/', true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(await result).toBe('failed')
+})
+
+test('orNullAfter gives null when the work outlasts the deadline', async () => {
+  const slow = orNullAfter(new Promise<string>(() => {}), 20_000)
+  const fast = orNullAfter(Promise.resolve('page'), 20_000)
+  await vi.advanceTimersByTimeAsync(20_000)
+  expect(await slow).toBeNull()
+  expect(await fast).toBe('page')
 })

@@ -162,3 +162,20 @@ test('a result for a job replaced while it ran is dropped', async () => {
   expect(jobs(save.id)).toEqual([{ status: 'pending', attempts: 0, last_error: null }])
   expect(saves.get(save.id)?.status).toBe('processing')
 })
+
+test('a step that never finishes times out and is retried', async () => {
+  queue = createJobQueue({
+    db,
+    saves,
+    steps: { extract: () => new Promise(() => {}) },
+    now,
+    onSaveChanged: () => {},
+    stepTimeoutMs: 20
+  })
+  const save = newSave()
+  queue.enqueue(save.id)
+  expect(await queue.runDue()).toBe(true)
+  expect(jobs(save.id)).toEqual([
+    { status: 'pending', attempts: 1, last_error: 'Timed out after 20 ms' }
+  ])
+})

@@ -27,6 +27,7 @@ interface Deps {
   steps: Record<StepName, Step>
   now?: () => Date
   onSaveChanged(id: string): void
+  stepTimeoutMs?: number
 }
 
 interface JobRow {
@@ -39,13 +40,16 @@ interface JobRow {
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000]
 const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1
 const IDLE_WAKE_MS = 60_000
+// A step that hangs would otherwise hold up every later save until the app restarts.
+const STEP_TIMEOUT_MS = 60_000
 
 export function createJobQueue({
   db,
   saves,
   steps,
   now = () => new Date(),
-  onSaveChanged
+  onSaveChanged,
+  stepTimeoutMs = STEP_TIMEOUT_MS
 }: Deps): JobQueue {
   const insertJob = db.prepare(
     `INSERT INTO jobs (id, save_id, step, status, run_after, created_at, updated_at)
@@ -140,10 +144,21 @@ export function createJobQueue({
       return true
     }
     let outcome: 'done' | 'empty' | { error: string }
+    let deadline: ReturnType<typeof setTimeout> | undefined
     try {
-      outcome = await steps[job.step](save)
+      outcome = await Promise.race([
+        steps[job.step](save),
+        new Promise<never>((_, reject) => {
+          deadline = setTimeout(
+            () => reject(new Error(`Timed out after ${stepTimeoutMs} ms`)),
+            stepTimeoutMs
+          )
+        })
+      ])
     } catch (error) {
       outcome = { error: error instanceof Error ? error.message : String(error) }
+    } finally {
+      clearTimeout(deadline)
     }
     if (finish(job, outcome)) onSaveChanged(job.save_id)
     return true

@@ -1,12 +1,14 @@
 import { BrowserWindow, session } from 'electron'
-import { waitUntilSettled } from './settle'
-import type { PageRenderer } from './types'
+import { orNullAfter, waitUntilSettled } from './settle'
+import type { PageRenderer, RenderedPage } from './types'
 
 const PARTITION = 'sap-render'
 const WIDTH = 1280
 const HEIGHT = 800
 const TIMEOUT_MS = 15_000
 const SETTLE_MS = 1_500
+// Reading the HTML or capturing can hang on a stuck page, and nothing else would end the wait.
+const HARD_LIMIT_MS = 25_000
 const MAX_HTML_CHARS = 3 * 1024 * 1024
 
 let sessionReady = false
@@ -46,10 +48,18 @@ export const renderPage: PageRenderer = async (url) => {
     if (!/^https?:/i.test(target)) event.preventDefault()
   })
 
-  try {
+  const gone = new Promise<null>((resolve) => {
+    contents.once('render-process-gone', () => resolve(null))
+    contents.once('unresponsive', () => resolve(null))
+  })
+
+  const read = async (): Promise<RenderedPage | null> => {
     const settled = waitUntilSettled(contents, SETTLE_MS, TIMEOUT_MS)
     contents.loadURL(url).catch(() => {})
-    if ((await settled) === 'timeout') return null
+    if ((await settled) === 'failed') return null
+    // A page still busy at the timeout has usually drawn its content already.
+    const finalUrl = contents.getURL()
+    if (!/^https?:/i.test(finalUrl)) return null
 
     const html: string = await contents.executeJavaScript(
       `document.documentElement.outerHTML.slice(0, ${MAX_HTML_CHARS})`
@@ -61,7 +71,11 @@ export const renderPage: PageRenderer = async (url) => {
     } catch {
       screenshot = null
     }
-    return { html, finalUrl: contents.getURL() || url, screenshot }
+    return { html, finalUrl, screenshot }
+  }
+
+  try {
+    return await orNullAfter(Promise.race([read(), gone]), HARD_LIMIT_MS)
   } catch {
     return null
   } finally {

@@ -4,7 +4,20 @@ interface PageEvents {
     event: 'did-start-navigation',
     listener: (event: unknown, url: string, isInPlace: boolean, isMainFrame: boolean) => void
   ): unknown
+  on(
+    event: 'did-fail-load',
+    listener: (
+      event: unknown,
+      errorCode: number,
+      errorDescription: string,
+      url: string,
+      isMainFrame: boolean
+    ) => void
+  ): unknown
 }
+
+// Chromium reports a load replaced by a newer navigation, as a bot check's reload is, as -3.
+const ABORTED = -3
 
 /**
  * Resolves once the page has gone `settleMs` without starting a new page load, or at `timeoutMs`.
@@ -14,23 +27,34 @@ export function waitUntilSettled(
   page: PageEvents,
   settleMs: number,
   timeoutMs: number
-): Promise<'settled' | 'timeout'> {
+): Promise<'settled' | 'timeout' | 'failed'> {
   return new Promise((resolve) => {
     let timer: NodeJS.Timeout | undefined
-    const limit = setTimeout(() => {
+    const finish = (result: 'settled' | 'timeout' | 'failed'): void => {
       clearTimeout(timer)
-      resolve('timeout')
-    }, timeoutMs)
+      clearTimeout(limit)
+      resolve(result)
+    }
+    const limit = setTimeout(() => finish('timeout'), timeoutMs)
     // An in-place change, such as a client-side router's replaceState, loads nothing new.
     page.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
       if (isMainFrame && !isInPlace) clearTimeout(timer)
     })
+    page.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+      if (isMainFrame && errorCode !== ABORTED) finish('failed')
+    })
     page.on('did-finish-load', () => {
       clearTimeout(timer)
-      timer = setTimeout(() => {
-        clearTimeout(limit)
-        resolve('settled')
-      }, settleMs)
+      timer = setTimeout(() => finish('settled'), settleMs)
     })
   })
+}
+
+/** Resolves to the work's result, or to null once `ms` passes. */
+export function orNullAfter<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  let timer: NodeJS.Timeout | undefined
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms)
+  })
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
 }
