@@ -649,14 +649,24 @@ img.sidebar-thumb {
   font-size: 13px;
 }
 
+/* The native arrow sits against the edge, so it's drawn here with room on its right. */
 .filter-menu {
   flex: none;
   height: 44px;
-  padding: 0 12px;
+  padding: 0 28px 0 12px;
   border: 1px solid var(--line);
   border-radius: calc(var(--r-xl) - 1px);
-  background: var(--control);
+  background: var(--control)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%238e8e93' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 10px center;
   font-size: 13px;
+  color: var(--label);
+  appearance: none;
+}
+
+.filter-menu:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* Selection */
@@ -1609,6 +1619,7 @@ img.sidebar-thumb {
   display: flex;
   justify-content: center;
   align-items: flex-end;
+  gap: 4px;
   height: 52px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
@@ -1620,11 +1631,32 @@ img.sidebar-thumb {
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  min-width: 64px;
   padding: 4px 14px;
+  border: 0;
   border-radius: var(--r-sm);
-  background: var(--control);
+  background: none;
   font-size: 11px;
+  color: var(--label2);
   -webkit-app-region: no-drag;
+}
+
+.settings-tab[aria-selected='true'] {
+  background: var(--selection);
+  color: var(--label);
+}
+
+.settings-tab[aria-selected='true'] .icon {
+  color: var(--accent);
+}
+
+.settings-tab:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.settings-body .shortcut-field {
+  width: 140px;
+  caret-color: transparent;
 }
 
 .settings-body {

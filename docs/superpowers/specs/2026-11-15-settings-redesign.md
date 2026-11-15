@@ -1,6 +1,6 @@
 # Settings redesign: theme, export, import
 
-Status: draft, 2026-11-15.
+Status: approved and built, 2026-11-15.
 
 Related: [`docs/design.md`](../../design.md) FR-26 (export), [`docs/design-system.md`](../../design-system.md), [`2026-11-15-folders.md`](2026-11-15-folders.md).
 

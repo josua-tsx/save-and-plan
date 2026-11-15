@@ -102,7 +102,10 @@ export function MainView(): React.JSX.Element {
       if (await window.api.app.takeNavigation()) setView({ kind: 'today' })
     }
     void load()
-    void window.api.shortcut.get().then(setShortcut)
+    const loadShortcut = (): void => void window.api.shortcut.get().then(setShortcut)
+    loadShortcut()
+    // Settings can change the shortcut while this window waits behind it.
+    window.addEventListener('focus', loadShortcut)
     const offChanged = window.api.saves.onChanged(() => void load())
     // A click while this window is open arrives here; taking it keeps a later load from repeating it.
     const offNavigate = window.api.app.onNavigate(() => {
@@ -110,6 +113,7 @@ export function MainView(): React.JSX.Element {
       setView({ kind: 'today' })
     })
     return () => {
+      window.removeEventListener('focus', loadShortcut)
       offChanged()
       offNavigate()
     }
