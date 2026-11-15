@@ -2,13 +2,7 @@ import type { Platform, Save } from '@shared/types'
 
 export { PLATFORM_LABELS } from '@shared/platforms'
 
-/** A link as a person reads it: no scheme, no "www.", no trailing slash. */
-export function displayUrl(url: string): string {
-  return url
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
-    .replace(/^www\./i, '')
-    .replace(/\/$/, '')
-}
+export { displayUrl } from '@shared/names'
 
 const sameYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 const otherYear = new Intl.DateTimeFormat('en-US', {

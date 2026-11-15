@@ -40,6 +40,10 @@ const api: Api = {
   shortcut: {
     get: () => ipcRenderer.invoke(CHANNELS.shortcutGet),
     set: (accelerator) => ipcRenderer.invoke(CHANNELS.shortcutSet, accelerator)
+  },
+  app: {
+    takeNavigation: () => ipcRenderer.invoke(CHANNELS.appTakeNavigation),
+    onNavigate: (cb) => on(CHANNELS.appNavigate, cb)
   }
 }
 

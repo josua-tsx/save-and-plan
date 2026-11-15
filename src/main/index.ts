@@ -1,7 +1,9 @@
-import { app, clipboard, globalShortcut } from 'electron'
+import { app, clipboard, globalShortcut, Notification, powerMonitor } from 'electron'
 import { join } from 'path'
 import { optimizer } from '@electron-toolkit/utils'
 import { CHANNELS } from '@shared/api'
+import { localDay } from '@shared/days'
+import { localTime } from '@shared/times'
 import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
 import { createUnderstandStep } from './ai/understand'
@@ -13,6 +15,8 @@ import { createHighlightSlot } from './highlight'
 import { renderPage } from './extract/render'
 import { createExtractStep } from './extract/step'
 import { registerIpc } from './ipc'
+import { createNavigation } from './navigation'
+import { createReminderScheduler, dueReminders, reminderText } from './reminders'
 import { createKeywordSearch } from './search/keyword'
 import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
@@ -89,10 +93,43 @@ if (!app.requestSingleInstanceLock()) {
       onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
     })
 
+    const plans = createPlansRepo(db, saves)
+    const navigation = createNavigation()
+    // Held so a shown notification is not collected before its click arrives.
+    const shown = new Set<Notification>()
+
+    const reminders = createReminderScheduler({
+      check() {
+        const now = new Date()
+        const today = plans.today(localDay(now))
+        for (const block of dueReminders(plans.reminderRows(), today, localTime(now))) {
+          const notification = new Notification(reminderText(block))
+          shown.add(notification)
+          notification.on('click', () => {
+            shown.delete(notification)
+            navigation.request('today')
+            main.show()
+            main.send(CHANNELS.appNavigate, 'today')
+          })
+          notification.on('close', () => shown.delete(notification))
+          notification.show()
+          plans.markReminded(block.plan.id, today.day)
+        }
+      },
+      every(ms, fn) {
+        const timer = setInterval(fn, ms)
+        return () => clearInterval(timer)
+      },
+      onResume(fn) {
+        powerMonitor.on('resume', fn)
+        return () => powerMonitor.off('resume', fn)
+      }
+    })
+
     const keyword = createKeywordSearch(db)
     registerIpc({
       saves,
-      plans: createPlansRepo(db, saves),
+      plans,
       search: (query) => keyword.search(query),
       mediaRoot,
       queue,
@@ -100,6 +137,7 @@ if (!app.requestSingleInstanceLock()) {
       saveWindow,
       mainWindow: main,
       highlight: createHighlightSlot(),
+      navigation,
       onSaveWindowShown: () => {
         if (logTiming && pressedAt !== null) {
           console.log(`save window shown in ${Math.round(performance.now() - pressedAt)} ms`)
@@ -109,10 +147,12 @@ if (!app.requestSingleInstanceLock()) {
     })
     queue.start()
     shortcuts.start()
+    reminders.start()
 
     app.on('activate', () => main.show())
     app.on('will-quit', () => {
       globalShortcut.unregisterAll()
+      reminders.stop()
       queue.stop()
       model.stop()
       db.close()

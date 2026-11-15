@@ -1,19 +1,14 @@
 import { addDays, daysBetween, weekdayShort } from '@shared/days'
 import { itemMinutes, spreadByCount, spreadByTime } from '@shared/spread'
 import type { PlanDay, Save, TodayPlan } from '@shared/types'
-import { displayUrl } from './format'
+
+export { saveName } from '@shared/names'
 
 export interface PreviewDay {
   day: string
   saves: Save[]
   minutes: number
   guessed: boolean
-}
-
-export function saveName(save: Save): string {
-  return (
-    save.title ?? save.caption ?? save.summary ?? (save.url ? displayUrl(save.url) : 'Screenshot')
-  )
 }
 
 export function formatMinutes(minutes: number, guessed: boolean): string {

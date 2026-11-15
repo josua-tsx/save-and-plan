@@ -61,6 +61,11 @@ export interface Api {
     get(): Promise<ShortcutState>
     set(accelerator: string): Promise<ShortcutState>
   }
+  app: {
+    /** The view a notification click asked for, once. The library asks after every load. */
+    takeNavigation(): Promise<'today' | null>
+    onNavigate(cb: (view: 'today') => void): () => void
+  }
 }
 
 export const CHANNELS = {
@@ -87,5 +92,7 @@ export const CHANNELS = {
   saveWindowClose: 'saveWindow:close',
   saveWindowShown: 'saveWindow:shown',
   shortcutGet: 'shortcut:get',
-  shortcutSet: 'shortcut:set'
+  shortcutSet: 'shortcut:set',
+  appTakeNavigation: 'app:takeNavigation',
+  appNavigate: 'app:navigate'
 } as const

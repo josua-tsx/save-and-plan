@@ -14,6 +14,7 @@ import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
+import type { Navigation, NavigationTarget } from './navigation'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
 import { menuTemplate } from './planMenu'
@@ -35,6 +36,7 @@ interface IpcDeps {
   saveWindow: SaveWindow
   mainWindow: MainWindow
   highlight: HighlightSlot
+  navigation: Navigation
   onSaveWindowShown(): void
 }
 
@@ -48,6 +50,7 @@ export function registerIpc({
   saveWindow,
   mainWindow,
   highlight,
+  navigation,
   onSaveWindowShown
 }: IpcDeps): void {
   function afterSave(result: CreateSaveResult): CreateSaveResult {
@@ -66,6 +69,7 @@ export function registerIpc({
     typeof query === 'string' && query.length <= MAX_QUERY ? search(query) : []
   )
   ipcMain.handle(CHANNELS.savesTakeHighlight, (): string | null => highlight.take())
+  ipcMain.handle(CHANNELS.appTakeNavigation, (): NavigationTarget | null => navigation.take())
 
   ipcMain.handle(
     CHANNELS.savesCreateLink,
