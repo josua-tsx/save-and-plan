@@ -220,6 +220,7 @@ export function registerIpc({
       keys.set(key)
     } catch (error) {
       if (error instanceof KeyError) return { ok: false, reason: error.reason }
+      // eslint-disable-next-line preserve-caught-error -- the cause can quote the key
       throw new Error('Could not save the key')
     }
     return { ok: true, state: keys.state() }
