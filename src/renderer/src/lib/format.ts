@@ -32,6 +32,20 @@ export function formatSaveDate(iso: string, now: Date = new Date()): string {
   return (date.getFullYear() === now.getFullYear() ? sameYear : otherYear).format(date)
 }
 
+/** "4 min". Rounds to the nearest minute, never below one. */
+export function formatDuration(seconds: number): string {
+  return `${Math.max(1, Math.round(seconds / 60))} min`
+}
+
+export function mediaUrl(relativePath: string): string {
+  return 'sap-media://local/' + relativePath
+}
+
+/** The picture a save shows: the user's screenshot first, then the fetched thumbnail. */
+export function photoOf(save: Save): string | null {
+  return save.screenshotPath ?? save.thumbnailPath
+}
+
 export interface Source {
   platform: Platform
   count: number

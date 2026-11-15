@@ -3,7 +3,7 @@ import type { Platform, Save, ShortcutState } from '@shared/types'
 import { HomeView } from './HomeView'
 import { Icon, type IconName } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
-import { PLATFORM_LABELS, groupBySource } from './lib/format'
+import { PLATFORM_LABELS, groupBySource, mediaUrl, photoOf } from './lib/format'
 import { SaveCard } from './SaveCard'
 import { ShortcutBanner } from './ShortcutBanner'
 import './library.css'
@@ -104,7 +104,7 @@ export function MainView(): React.JSX.Element {
   function row(
     target: View,
     label: string,
-    lead: IconName | 'thumb',
+    lead: IconName | { photo: string | null },
     count?: number
   ): React.JSX.Element {
     return (
@@ -114,7 +114,13 @@ export function MainView(): React.JSX.Element {
         aria-current={isSelected(target) ? 'page' : undefined}
         onClick={() => setView(target)}
       >
-        {lead === 'thumb' ? <span className="sidebar-thumb" /> : <Icon name={lead} />}
+        {typeof lead === 'string' ? (
+          <Icon name={lead} />
+        ) : lead.photo ? (
+          <img className="sidebar-thumb" src={mediaUrl(lead.photo)} alt="" />
+        ) : (
+          <span className="sidebar-thumb" />
+        )}
         <span className="sidebar-row-label">{label}</span>
         {count !== undefined && <span className="sidebar-count tabular">{count}</span>}
       </button>
@@ -142,7 +148,7 @@ export function MainView(): React.JSX.Element {
             {row(
               { kind: 'library', platform: source.platform },
               PLATFORM_LABELS[source.platform],
-              'thumb',
+              { photo: source.saves.map(photoOf).find(Boolean) ?? null },
               source.count
             )}
           </Fragment>
