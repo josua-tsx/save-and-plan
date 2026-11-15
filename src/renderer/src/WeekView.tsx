@@ -235,8 +235,9 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
     .map((day) => day.day)
     .filter((day) => day >= today && day >= data.plan.startDay && day <= data.plan.endDay)
   const planned = allDays.flatMap((day) => day.items)
+  // A save can be in more than one plan, so only this plan's saves leave the shelf.
   const shelf = saves
-    .filter((save) => !save.planned && !planned.some((item) => item.save.id === save.id))
+    .filter((save) => !planned.some((item) => item.save.id === save.id))
     .map(shelfItem)
   const removing = pending?.target === SHELF ? data.days.flatMap((day) => day.items) : []
   const shelfItems = [...removing.filter((item) => item.id === pending?.id), ...shelf]
