@@ -2,6 +2,7 @@
 // Runs the roadmap's example 5 times through `fm serve` and checks each answer.
 // Usage: node scripts/gate-d.mjs. SHUFFLE=1 lists the items in a new random order each run.
 // JUDGE=1 asks for each item's kind (easy or long) before its day.
+// GEMINI=1 asks Gemini instead, with the key from GEMINI_API_KEY. The key is never printed.
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 import { spawn } from 'node:child_process'
 import { request } from 'node:http'
@@ -140,10 +141,61 @@ function check(answer) {
   return problems
 }
 
+const GEMINI = process.env.GEMINI === '1'
+const GEMINI_MODEL = process.env.IMAGE_MODEL ?? 'gemini-3.5-flash'
+
+async function askApple(order) {
+  const { status, json, text } = await call('/v1/chat/completions', {
+    model: 'system',
+    stream: false,
+    messages: messagesFor(order),
+    response_format: {
+      type: 'json_schema',
+      json_schema: { name: 'plan', strict: true, schema: schemaFor(order) }
+    }
+  })
+  return { status, text, content: json?.choices?.[0]?.message?.content }
+}
+
+async function askGemini(order) {
+  const [system, user] = messagesFor(order)
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system.content }] },
+        contents: [{ role: 'user', parts: [{ text: user.content }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: schemaFor(order)
+        }
+      }),
+      signal: AbortSignal.timeout(60_000)
+    }
+  )
+  const text = await response.text()
+  let json = null
+  try {
+    json = JSON.parse(text)
+  } catch {
+    // Not JSON.
+  }
+  const content = (json?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('')
+  return { status: response.status, text, content }
+}
+
+if (GEMINI && !process.env.GEMINI_API_KEY) {
+  console.log('Set GEMINI_API_KEY first.')
+  process.exit(1)
+}
 rmSync(SOCKET, { force: true })
-const server = spawn('/usr/bin/fm', ['serve', '--socket', SOCKET], { stdio: 'ignore' })
+const server = GEMINI
+  ? null
+  : spawn('/usr/bin/fm', ['serve', '--socket', SOCKET], { stdio: 'ignore' })
 try {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < (GEMINI ? 0 : 100); i++) {
     try {
       if ((await call('/health', null, 1000)).status === 200) break
     } catch {
@@ -151,31 +203,26 @@ try {
     }
     await sleep(100)
   }
-  const health = await call('/health', null, 1000)
-  console.log(
-    'Model available:',
-    JSON.stringify(health.json?.models?.[0]?.available ?? health.json)
-  )
+  if (GEMINI) {
+    console.log('Model:', GEMINI_MODEL)
+  } else {
+    const health = await call('/health', null, 1000)
+    console.log(
+      'Model available:',
+      JSON.stringify(health.json?.models?.[0]?.available ?? health.json)
+    )
+  }
 
   let passed = 0
   for (let run = 1; run <= RUNS; run++) {
     const order = shuffled()
     const started = Date.now()
-    const { status, json, text } = await call('/v1/chat/completions', {
-      model: 'system',
-      stream: false,
-      messages: messagesFor(order),
-      response_format: {
-        type: 'json_schema',
-        json_schema: { name: 'plan', strict: true, schema: schemaFor(order) }
-      }
-    })
+    const { status, text, content } = await (GEMINI ? askGemini(order) : askApple(order))
     const ms = Date.now() - started
     if (status !== 200) {
       console.log(`\nRun ${run}: HTTP ${status} in ${ms} ms: ${text.slice(0, 300)}`)
       continue
     }
-    const content = json?.choices?.[0]?.message?.content
     let answer
     try {
       answer = JSON.parse(content)
@@ -197,6 +244,6 @@ try {
   }
   console.log(`\n${passed} of ${RUNS} passed. Gate D needs 4.`)
 } finally {
-  server.kill()
+  server?.kill()
   rmSync(SOCKET, { force: true })
 }
