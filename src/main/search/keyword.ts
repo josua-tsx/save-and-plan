@@ -6,7 +6,7 @@ const COMMON_WORDS = new Set(
     'where which while who with'
   ).split(' ')
 )
-const WORD = /[\p{L}\p{N}]+/gu
+const WORD = /[\p{L}\p{M}\p{N}]+/gu
 // Columns in saves_fts order: title, note, tags, summary, then the rest.
 const RANK = 'bm25(saves_fts, 5, 4, 3, 2, 1, 1, 1, 1)'
 const DEFAULT_LIMIT = 200

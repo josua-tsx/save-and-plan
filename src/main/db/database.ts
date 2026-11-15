@@ -80,6 +80,21 @@ export const MIGRATIONS: string[] = [
       new.extracted_text, new.image_description);
   END;
   INSERT INTO saves_fts(saves_fts) VALUES ('rebuild');
+  `,
+  `
+  DROP TRIGGER saves_fts_update;
+  CREATE TRIGGER saves_fts_update
+  AFTER UPDATE OF title, note, tags, summary, author, caption, extracted_text, image_description
+  ON saves BEGIN
+    INSERT INTO saves_fts(saves_fts, rowid, title, note, tags, summary, author, caption,
+      extracted_text, image_description)
+    VALUES ('delete', old.rowid, old.title, old.note, old.tags, old.summary, old.author,
+      old.caption, old.extracted_text, old.image_description);
+    INSERT INTO saves_fts(rowid, title, note, tags, summary, author, caption, extracted_text,
+      image_description)
+    VALUES (new.rowid, new.title, new.note, new.tags, new.summary, new.author, new.caption,
+      new.extracted_text, new.image_description);
+  END;
   `
 ]
 

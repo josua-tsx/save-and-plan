@@ -26,7 +26,7 @@ export function MainView(): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('any')
-  const [ranked, setRanked] = useState<string[] | null>(null)
+  const [ranked, setRanked] = useState<{ query: string; ids: string[] } | null>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
 
   useEffect(() => {
@@ -102,9 +102,12 @@ export function MainView(): React.JSX.Element {
     if (!query.trim()) return
     let current = true
     const timer = setTimeout(() => {
-      void window.api.saves.search(query).then((ids) => {
-        if (current) setRanked(ids)
-      })
+      void window.api.saves
+        .search(query)
+        .catch(() => [])
+        .then((ids) => {
+          if (current) setRanked({ query, ids })
+        })
     }, SEARCH_DELAY_MS)
     return () => {
       current = false
@@ -119,7 +122,15 @@ export function MainView(): React.JSX.Element {
     status,
     platform: view.kind === 'library' ? view.platform : null
   }
-  const shown = filterSaves(saves ?? [], filter, query.trim() ? ranked : null)
+  // Until this query's answer arrives, the previous answer stays up, never the full list.
+  const searching = query.trim() !== ''
+  const pending = searching && ranked?.query !== query
+  const shown = filterSaves(saves ?? [], filter, searching ? (ranked?.ids ?? []) : null)
+
+  function changeQuery(next: string): void {
+    setQuery(next)
+    if (!next.trim()) setRanked(null)
+  }
 
   function isSelected(candidate: View): boolean {
     if (candidate.kind === 'home') return view.kind === 'home'
@@ -195,7 +206,7 @@ export function MainView(): React.JSX.Element {
               <SearchField
                 compact
                 query={query}
-                onQuery={setQuery}
+                onQuery={changeQuery}
                 onEnter={() => setView({ kind: 'library', platform: null })}
               />
             </div>
@@ -215,7 +226,7 @@ export function MainView(): React.JSX.Element {
           <LibraryToolbar
             filter={filter}
             platforms={sources.map((source) => source.platform)}
-            onQuery={setQuery}
+            onQuery={changeQuery}
             onStatus={setStatus}
             onPlatform={(platform) => setView({ kind: 'library', platform })}
           />
@@ -229,7 +240,7 @@ export function MainView(): React.JSX.Element {
               accelerator={accelerator}
               onOpenSource={(platform) => setView({ kind: 'library', platform })}
             />
-          ) : shown.length === 0 ? (
+          ) : shown.length === 0 && pending ? null : shown.length === 0 ? (
             <p className="empty">
               {emptyMessage(filter, saves.length, formatAccelerator(accelerator))}
             </p>

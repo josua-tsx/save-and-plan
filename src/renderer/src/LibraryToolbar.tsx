@@ -11,6 +11,9 @@ interface Props {
   onPlatform(platform: Platform | null): void
 }
 
+/** The main process ignores longer queries. */
+const MAX_QUERY = 500
+
 const STATUSES: Record<StatusFilter, string> = {
   any: 'Any status',
   not_done: 'Not done',
@@ -37,9 +40,11 @@ export function SearchField({
         aria-label="Search saves"
         placeholder="Describe what you remember…"
         spellCheck={false}
+        maxLength={MAX_QUERY}
         value={query}
         onChange={(event) => onQuery(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
           if (event.key === 'Escape') onQuery('')
           else if (event.key === 'Enter') onEnter?.()
         }}

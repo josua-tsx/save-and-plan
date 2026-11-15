@@ -79,3 +79,20 @@ test('migration 4 indexes existing saves', () => {
       .all()
   ).toEqual([{ id: 'old' }])
 })
+
+test('changing a column search ignores leaves the index alone', () => {
+  const db = openDatabase(tempFile())
+  db.prepare(
+    `INSERT INTO saves (id, kind, platform, note, status, created_at, updated_at)
+     VALUES ('a', 'screenshot', 'other', 'grandma adobo', 'processing', 'x', 'x')`
+  ).run()
+  const count = (): number => (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
+  const before = count()
+  db.prepare("UPDATE saves SET status = 'ready', updated_at = 'y' WHERE id = 'a'").run()
+  expect(count() - before).toBe(1)
+  db.prepare("UPDATE saves SET note = 'grandma sinigang' WHERE id = 'a'").run()
+  const match = (word: string): unknown[] =>
+    db.prepare('SELECT rowid FROM saves_fts WHERE saves_fts MATCH ?').all(word)
+  expect(match('sinigang')).toHaveLength(1)
+  expect(match('adobo')).toHaveLength(0)
+})
