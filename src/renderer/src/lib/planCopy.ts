@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekdayShort } from '@shared/days'
 import { itemMinutes, spreadByCount, spreadByTime } from '@shared/spread'
-import type { PlanDay, Save, TodayPlan } from '@shared/types'
+import type { FinishedPlan, PlanDay, Save, TodayPlan } from '@shared/types'
 
 export { saveName } from '@shared/names'
 
@@ -93,4 +93,19 @@ export function dayTotalLabel(day: PlanDay, budget: number | null): string {
 
 export function weekLabel(week: number, count: number): string {
   return `Week ${week + 1} of ${count}`
+}
+
+/** "45 min" under an hour, "3 h" or "3.5 h" over it, with "about" when any length is a guess. */
+function totalTime(minutes: number, guessed: boolean): string {
+  const about = guessed ? 'about ' : ''
+  if (minutes < 60) return `${about}${minutes} min`
+  return `${about}${Math.round(minutes / 6) / 10} h`
+}
+
+/** "12 saves, about 3 h, over 6 days", counting the start and finish days. */
+export function finishedLine(finished: FinishedPlan): string {
+  const days = daysBetween(finished.startDay, finished.finishDay) + 1
+  const saves = `${finished.saves} ${finished.saves === 1 ? 'save' : 'saves'}`
+  const span = `${days} ${days === 1 ? 'day' : 'days'}`
+  return `${saves}, ${totalTime(finished.minutes, finished.guessed)}, over ${span}`
 }

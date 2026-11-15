@@ -67,7 +67,8 @@ describe('arrangeable', () => {
         { day: '2026-11-14', items: [item('a', { done: true })] },
         { day: '2026-11-15', items: [item('b')] },
         { day: '2026-11-16', items: [item('c')] }
-      ]
+      ],
+      finished: null
     }
     const result = arrangeable(plan, '2026-11-15')
     expect(result.items.map((i) => i.id)).toEqual(['b', 'c'])

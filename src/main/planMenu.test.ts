@@ -27,7 +27,8 @@ const plan: PlanDays = {
     { day: '2026-11-15', items: [item('a')] },
     { day: '2026-11-16', items: [] },
     { day: '2026-11-17', items: [item('b')] }
-  ]
+  ],
+  finished: null
 }
 
 describe('menuTemplate', () => {

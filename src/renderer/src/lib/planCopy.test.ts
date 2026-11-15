@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { PlanDay, Save, TodayPlan } from '@shared/types'
+import type { Plan, PlanDay, Save, TodayPlan } from '@shared/types'
 import { spreadByCount, spreadByTime } from '@shared/spread'
 import {
   dayTotalLabel,
   weekLabel,
   formatMinutes,
   leftLabel,
+  finishedLine,
   overflowNote,
   previewDays,
   progressLabel,
@@ -147,5 +148,25 @@ describe('week copy', () => {
     expect(dayTotalLabel(day(entry(30, false)), null)).toBe('30 min')
     expect(dayTotalLabel(day(entry(15, true)), null)).toBe('about 15 min')
     expect(weekLabel(0, 2)).toBe('Week 1 of 2')
+  })
+})
+
+describe('finishedLine', () => {
+  const base = {
+    plan: {} as Plan,
+    startDay: '2026-11-10',
+    finishDay: '2026-11-15',
+    saves: 12,
+    minutes: 180,
+    guessed: false
+  }
+  it('counts saves, time, and days, with the start day included', () => {
+    expect(finishedLine(base)).toBe('12 saves, 3 h, over 6 days')
+  })
+  it('uses singular forms, minutes under an hour, and about for a guess', () => {
+    expect(
+      finishedLine({ ...base, saves: 1, minutes: 45, finishDay: '2026-11-10', guessed: true })
+    ).toBe('1 save, about 45 min, over 1 day')
+    expect(finishedLine({ ...base, minutes: 210 })).toContain('3.5 h')
   })
 })

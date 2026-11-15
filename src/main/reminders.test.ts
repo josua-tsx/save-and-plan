@@ -51,7 +51,7 @@ function block(p: Plan, items: TodayItem[]): TodayPlan {
 }
 
 function view(plans: TodayPlan[]): TodayView {
-  return { day: TODAY, plans, tomorrow: [], running: [] }
+  return { day: TODAY, plans, tomorrow: [], running: [], finished: [] }
 }
 
 describe('due reminders', () => {

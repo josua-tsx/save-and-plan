@@ -565,3 +565,60 @@ describe('arrange', () => {
     expect(plans.get(id, TODAY)).toEqual(original)
   })
 })
+
+describe('finished plans', () => {
+  const finish = (id: string, ids: string[], at: Date): void => {
+    clock = at
+    for (const save of ids) plans.setDone(itemOf(save, id), true)
+  }
+  const itemOf = (saveId: string, planId?: string): string =>
+    (
+      db
+        .prepare(`SELECT id FROM plan_items WHERE save_id = ? ${planId ? 'AND plan_id = ?' : ''}`)
+        .get(...(planId ? [saveId, planId] : [saveId])) as { id: string }
+    ).id
+
+  it('a plan is finished only when every item is done, and unchecking reopens it', () => {
+    const [a, b] = addSaves(2)
+    const id = plan([a, b])
+    plans.setDone(itemOf(a, id), true)
+    expect(plans.today('2026-11-15').finished).toEqual([])
+    plans.setDone(itemOf(b, id), true)
+    expect(plans.today('2026-11-15').finished.map((f) => f.plan.id)).toEqual([id])
+    expect(plans.get(id, '2026-11-15')?.finished?.plan.id).toBe(id)
+    plans.setDone(itemOf(b, id), false)
+    expect(plans.today('2026-11-15').finished).toEqual([])
+    expect(plans.get(id, '2026-11-15')?.finished).toBeNull()
+  })
+
+  it('the finish day is the day of the last check', () => {
+    const [a, b] = addSaves(2)
+    const id = plan([a, b])
+    clock = new Date(2026, 10, 15, 9)
+    plans.setDone(itemOf(a, id), true)
+    finish(id, [b], new Date(2026, 10, 17, 23, 30))
+    expect(plans.today('2026-11-18').finished[0]).toMatchObject({
+      finishDay: '2026-11-17',
+      startDay: '2026-11-15',
+      saves: 2
+    })
+  })
+
+  it('totals the minutes and marks a guess', () => {
+    const [a, b] = addSaves(2, [20, null])
+    const id = plan([a, b])
+    finish(id, [a, b], new Date(2026, 10, 15, 12))
+    expect(plans.today('2026-11-15').finished[0]).toMatchObject({ minutes: 35, guessed: true })
+  })
+
+  it('its saves stop counting as planned, a running plan keeps them', () => {
+    const [a, b] = addSaves(2)
+    const first = plan([a])
+    plan([b], { name: 'Other' })
+    plan([b], { name: 'Third' })
+    finish(first, [a], new Date(2026, 10, 15, 12))
+    expect(saves.get(a)?.planned).toBe(false)
+    expect(saves.get(a)?.done).toBe(true)
+    expect(saves.get(b)?.planned).toBe(true)
+  })
+})

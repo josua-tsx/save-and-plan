@@ -1222,6 +1222,19 @@ img.sidebar-thumb {
   margin-left: auto;
 }
 
+.week-finished {
+  color: var(--label);
+}
+
+.finished-row {
+  width: 100%;
+  flex: none;
+}
+
+.finished-row .sidebar-count {
+  margin-left: auto;
+}
+
 .week-nav {
   display: flex;
   gap: 2px;
@@ -1232,8 +1245,19 @@ img.sidebar-thumb {
   place-items: center;
   width: 26px;
   height: 26px;
+  padding: 0;
+  border: 0;
   border-radius: var(--r-sm);
+  background: none;
   color: var(--label2);
+}
+
+.icon-button:hover:not(:disabled) {
+  color: var(--label);
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--accent);
 }
 
 .icon-button:hover:not(:disabled) {
