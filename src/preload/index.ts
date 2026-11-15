@@ -12,6 +12,7 @@ const api: Api = {
     list: () => ipcRenderer.invoke(CHANNELS.savesList),
     createLink: (input) => ipcRenderer.invoke(CHANNELS.savesCreateLink, input),
     openOriginal: (id) => ipcRenderer.invoke(CHANNELS.savesOpenOriginal, id),
+    retry: (id) => ipcRenderer.invoke(CHANNELS.savesRetry, id),
     onChanged: (cb) => on<void>(CHANNELS.savesChanged, () => cb()),
     takeHighlight: () => ipcRenderer.invoke(CHANNELS.savesTakeHighlight)
   },

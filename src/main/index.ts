@@ -1,11 +1,14 @@
 import { app, clipboard, globalShortcut } from 'electron'
 import { join } from 'path'
 import { optimizer } from '@electron-toolkit/utils'
+import { CHANNELS } from '@shared/api'
 import { openDatabase } from './db/database'
 import { createSavesRepo } from './db/saves'
 import { createSettingsStore } from './db/settings'
 import { createHighlightSlot } from './highlight'
+import { createExtractStep } from './extract/step'
 import { registerIpc } from './ipc'
+import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
 import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
 import { createShortcutManager } from './shortcut'
@@ -58,8 +61,16 @@ if (!app.requestSingleInstanceLock()) {
       }
     )
 
+    const queue = createJobQueue({
+      db,
+      saves,
+      steps: { extract: createExtractStep({ fetch: globalThis.fetch, saves, mediaRoot }) },
+      onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
+    })
+
     registerIpc({
       saves,
+      queue,
       shortcuts,
       saveWindow,
       mainWindow: main,
@@ -71,11 +82,13 @@ if (!app.requestSingleInstanceLock()) {
         pressedAt = null
       }
     })
+    queue.start()
     shortcuts.start()
 
     app.on('activate', () => main.show())
     app.on('will-quit', () => {
       globalShortcut.unregisterAll()
+      queue.stop()
       db.close()
     })
   })
