@@ -103,6 +103,55 @@ img.sidebar-thumb {
   color: var(--label2);
 }
 
+.sidebar-label-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.sidebar-add {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--label2);
+}
+
+.sidebar-add:hover {
+  background: var(--fill);
+}
+
+.sidebar-add:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.sidebar-row-editing {
+  background: var(--fill);
+}
+
+.sidebar-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  outline: none;
+}
+
+.sidebar-error {
+  margin: 2px 8px 4px 32px;
+  font-size: 11px;
+  color: var(--label2);
+}
+
 /* Content */
 
 .content {
@@ -1748,6 +1797,43 @@ img.sidebar-thumb {
   background: var(--fill);
   font-size: 11px;
   color: var(--label2);
+}
+
+.detail-folders {
+  align-items: center;
+  margin-top: 6px;
+}
+
+.detail-folder {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  font-size: 12px;
+}
+
+.detail-folder-remove {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--label2);
+}
+
+.detail-folder-remove:hover {
+  background: var(--fill);
+}
+
+.detail-folder-add {
+  height: 24px;
+  font-size: 12px;
 }
 
 .detail-plan {

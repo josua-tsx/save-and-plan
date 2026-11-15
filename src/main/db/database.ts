@@ -130,6 +130,19 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE saves ADD COLUMN extracted_title TEXT;
   ALTER TABLE saves ADD COLUMN title_edited INTEGER NOT NULL DEFAULT 0;
   UPDATE saves SET extracted_title = title;
+  `,
+  `
+  CREATE TABLE folders (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE folder_saves (
+    folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+    save_id TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
+    PRIMARY KEY (folder_id, save_id)
+  );
+  CREATE INDEX folder_saves_save ON folder_saves(save_id);
   `
 ]
 

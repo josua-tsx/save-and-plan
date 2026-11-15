@@ -3,6 +3,7 @@ interface Props {
   minutes: number
   guessed: boolean
   onDeselect(): void
+  onAddToFolder(): void
   onPlan(): void
 }
 
@@ -11,6 +12,7 @@ export function SelectionBar({
   minutes,
   guessed,
   onDeselect,
+  onAddToFolder,
   onPlan
 }: Props): React.JSX.Element | null {
   if (count === 0) return null
@@ -23,6 +25,9 @@ export function SelectionBar({
       </span>
       <button type="button" className="btn selection-button" onClick={onDeselect}>
         Deselect
+      </button>
+      <button type="button" className="btn selection-button" onClick={onAddToFolder}>
+        Add to folder…
       </button>
       <button type="button" className="btn btn-primary selection-button" onClick={onPlan}>
         Plan…

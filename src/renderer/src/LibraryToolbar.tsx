@@ -8,7 +8,8 @@ interface Props {
   platforms: Platform[]
   onQuery(query: string): void
   onStatus(status: StatusFilter): void
-  onPlatform(platform: Platform | null): void
+  /** Leaving it out hides the source menu, as a folder does. */
+  onPlatform?(platform: Platform | null): void
 }
 
 /** The main process ignores longer queries. */
@@ -77,19 +78,21 @@ export function LibraryToolbar({
           </option>
         ))}
       </select>
-      <select
-        className="filter-menu"
-        aria-label="Source"
-        value={filter.platform ?? ''}
-        onChange={(event) => onPlatform((event.target.value || null) as Platform | null)}
-      >
-        <option value="">All sources</option>
-        {platforms.map((platform) => (
-          <option key={platform} value={platform}>
-            {PLATFORM_LABELS[platform]}
-          </option>
-        ))}
-      </select>
+      {onPlatform && (
+        <select
+          className="filter-menu"
+          aria-label="Source"
+          value={filter.platform ?? ''}
+          onChange={(event) => onPlatform((event.target.value || null) as Platform | null)}
+        >
+          <option value="">All sources</option>
+          {platforms.map((platform) => (
+            <option key={platform} value={platform}>
+              {PLATFORM_LABELS[platform]}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   )
 }

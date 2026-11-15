@@ -33,6 +33,7 @@ function save(overrides: Partial<Save> = {}): Save {
     status: 'ready',
     done: false,
     planned: true,
+    folderIds: [],
     createdAt: '2026-11-15T09:00:00.000Z',
     updatedAt: '2026-11-15T09:00:00.000Z',
     ...overrides

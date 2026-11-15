@@ -22,9 +22,20 @@ export interface Save {
   done: boolean
   /** True when it is in any plan. */
   planned: boolean
+  /** The owner's folders holding it. */
+  folderIds: string[]
   createdAt: string
   updatedAt: string
 }
+
+export interface Folder {
+  id: string
+  name: string
+  createdAt: string
+}
+
+export type FolderNameResult =
+  { ok: true; folder: Folder } | { ok: false; error: 'invalid' | 'taken' }
 
 /** Days are local dates as YYYY-MM-DD. */
 export interface Plan {

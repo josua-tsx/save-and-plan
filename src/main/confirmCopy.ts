@@ -21,6 +21,13 @@ export function deleteSaveCopy(name: string, plans: string[]): ConfirmCopy {
   }
 }
 
+export function deleteFolderCopy(name: string, saves: number): ConfirmCopy {
+  return {
+    message: `Delete "${short(name)}"?`,
+    detail: `Its ${saves === 1 ? '1 save stays' : `${saves} saves stay`} in your library.`
+  }
+}
+
 export function deletePlanCopy(name: string, items: number): ConfirmCopy {
   const leave = items === 1 ? '1 item leaves' : `${items} items leave`
   return {

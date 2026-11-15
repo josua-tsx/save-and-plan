@@ -1,6 +1,14 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { localDay } from '@shared/days'
-import type { Platform, Save, ShortcutState, TodayView as TodayData } from '@shared/types'
+import type {
+  Folder,
+  FolderNameResult,
+  Platform,
+  Save,
+  ShortcutState,
+  TodayView as TodayData
+} from '@shared/types'
+import { FolderName } from './FolderName'
 import { HomeView } from './HomeView'
 import { Icon, type IconName } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
@@ -26,6 +34,10 @@ type ListView =
   | { kind: 'today' }
   | { kind: 'week'; planId: string }
   | { kind: 'library'; platform: Platform | null }
+  | { kind: 'folder'; folderId: string }
+/** `saveIds` are filed in a new folder once it exists. */
+type Naming = { mode: 'new'; saveIds: string[] } | { mode: 'rename'; folderId: string }
+const ALL_SAVES: ListView = { kind: 'library', platform: null }
 /** `scroll` is where the content area was, put back on Back. `edit` starts in the title. */
 type View =
   ListView | { kind: 'save'; saveId: string; back: ListView; scroll: number; edit: boolean }
@@ -37,6 +49,8 @@ const DAY_CHECK_MS = 60_000
 
 export function MainView(): React.JSX.Element {
   const [saves, setSaves] = useState<Save[] | null>(null)
+  const [folders, setFolders] = useState<Folder[]>([])
+  const [naming, setNaming] = useState<Naming | null>(null)
   const [today, setToday] = useState<TodayData | null>(null)
   const [shortcut, setShortcut] = useState<ShortcutState | null>(null)
   const [view, setView] = useState<View>({ kind: 'home' })
@@ -58,16 +72,25 @@ export function MainView(): React.JSX.Element {
     async function load(): Promise<void> {
       const savesLoad = ++loads.current.saves
       const todayLoad = ++loads.current.today
-      const [list, plans] = await Promise.all([window.api.saves.list(), window.api.plans.today()])
+      const [list, folderList, plans] = await Promise.all([
+        window.api.saves.list(),
+        window.api.folders.list(),
+        window.api.plans.today()
+      ])
       if (savesLoad === loads.current.saves) {
         setSaves(list)
+        setFolders(folderList)
+        const gone = (target: ListView): boolean =>
+          target.kind === 'folder' && !folderList.some((folder) => folder.id === target.folderId)
         // Deleted here or elsewhere: there is nothing left to show.
         setView((current) => {
-          if (current.kind !== 'save' || list.some((save) => save.id === current.saveId)) {
-            return current
+          if (current.kind !== 'save') return gone(current) ? ALL_SAVES : current
+          const back = gone(current.back) ? ALL_SAVES : current.back
+          if (list.some((save) => save.id === current.saveId)) {
+            return back === current.back ? current : { ...current, back }
           }
           restoreScroll.current = current.scroll
-          return current.back
+          return back
         })
       }
       if (todayLoad === loads.current.today) setToday(plans)
@@ -184,11 +207,22 @@ export function MainView(): React.JSX.Element {
   }, [query, saves])
 
   const sources = useMemo(() => groupBySource(saves ?? []), [saves])
+  const filed = useMemo(
+    () =>
+      folders.map((folder) => ({
+        folder,
+        saves: (saves ?? []).filter((save) => save.folderIds.includes(folder.id))
+      })),
+    [folders, saves]
+  )
   const accelerator = shortcut?.accelerator ?? DEFAULT_ACCELERATOR
+  const listing = view.kind === 'library' || view.kind === 'folder'
+  const openFolder = view.kind === 'folder' ? folders.find((f) => f.id === view.folderId) : null
   const filter: LibraryFilter = {
     query,
     status,
-    platform: view.kind === 'library' ? view.platform : null
+    platform: view.kind === 'library' ? view.platform : null,
+    folderId: view.kind === 'folder' ? view.folderId : null
   }
   // Until this query's answer arrives, the previous answer stays up, never the full list.
   const searching = query.trim() !== ''
@@ -196,10 +230,7 @@ export function MainView(): React.JSX.Element {
   const shown = filterSaves(saves ?? [], filter, searching ? (ranked?.ids ?? []) : null)
 
   // Only saves on screen count, so a filter or a deleted save never plans something unseen.
-  const picked =
-    view.kind === 'library'
-      ? selected.flatMap((id) => shown.find((save) => save.id === id) ?? [])
-      : []
+  const picked = listing ? selected.flatMap((id) => shown.find((save) => save.id === id) ?? []) : []
   const pickedIds = picked.map((save) => save.id)
   const pickedLength = picked.map((save) => itemMinutes(save.durationSeconds))
   const sheetSaves = (planning ?? []).flatMap((id) => saves?.find((save) => save.id === id) ?? [])
@@ -226,6 +257,32 @@ export function MainView(): React.JSX.Element {
 
   // Edit from a card's right-click menu, which main shows.
   useEffect(() => window.api.saves.onEdit((id) => openSave(id, true)), [])
+  useEffect(() => {
+    const offNew = window.api.folders.onNewRequested((saveIds) =>
+      setNaming({ mode: 'new', saveIds })
+    )
+    const offRename = window.api.folders.onRenameRequested((folderId) =>
+      setNaming({ mode: 'rename', folderId })
+    )
+    return () => {
+      offNew()
+      offRename()
+    }
+  }, [])
+
+  async function nameFolder(name: string): Promise<FolderNameResult> {
+    if (!naming) return { ok: false, error: 'invalid' }
+    const result =
+      naming.mode === 'new'
+        ? await window.api.folders.create(name)
+        : await window.api.folders.rename(naming.folderId, name)
+    if (!result.ok) return result
+    if (naming.mode === 'new' && naming.saveIds.length) {
+      await window.api.folders.add(result.folder.id, naming.saveIds)
+    }
+    setNaming(null)
+    return result
+  }
 
   function goBack(): void {
     if (view.kind !== 'save') return
@@ -267,6 +324,9 @@ export function MainView(): React.JSX.Element {
     if (candidate.kind === 'week') {
       return current.kind === 'week' && current.planId === candidate.planId
     }
+    if (candidate.kind === 'folder') {
+      return current.kind === 'folder' && current.folderId === candidate.folderId
+    }
     if (candidate.kind !== 'library') return current.kind === candidate.kind
     return current.kind === 'library' && current.platform === candidate.platform
   }
@@ -286,7 +346,8 @@ export function MainView(): React.JSX.Element {
     target: ListView,
     label: string,
     lead: IconName | { photo: string | null },
-    count?: number | string
+    count?: number | string,
+    onMenu?: () => void
   ): React.JSX.Element {
     return (
       <button
@@ -294,6 +355,13 @@ export function MainView(): React.JSX.Element {
         className={isSelected(target) ? 'sidebar-row sidebar-row-selected' : 'sidebar-row'}
         aria-current={isSelected(target) ? 'page' : undefined}
         onClick={() => setView(target)}
+        onContextMenu={
+          onMenu &&
+          ((event) => {
+            event.preventDefault()
+            onMenu()
+          })
+        }
       >
         {typeof lead === 'string' ? (
           <Icon name={lead} />
@@ -323,6 +391,40 @@ export function MainView(): React.JSX.Element {
         </button>
         {row({ kind: 'home' }, 'Home', 'house')}
         {row({ kind: 'library', platform: null }, 'All saves', 'bookmark', saves?.length ?? 0)}
+        <div className="sidebar-label sidebar-label-action">
+          Folders
+          <button
+            type="button"
+            className="sidebar-add"
+            aria-label="New folder"
+            onClick={() => setNaming({ mode: 'new', saveIds: [] })}
+          >
+            <Icon name="plus" size={12} />
+          </button>
+        </div>
+        {filed.map(({ folder, saves: held }) =>
+          naming?.mode === 'rename' && naming.folderId === folder.id ? (
+            <FolderName
+              key={folder.id}
+              initial={folder.name}
+              onSubmit={nameFolder}
+              onCancel={() => setNaming(null)}
+            />
+          ) : (
+            <Fragment key={folder.id}>
+              {row(
+                { kind: 'folder', folderId: folder.id },
+                folder.name,
+                { photo: held.map(photoOf).find(Boolean) ?? null },
+                held.length,
+                () => void window.api.folders.rowMenu(folder.id)
+              )}
+            </Fragment>
+          )
+        )}
+        {naming?.mode === 'new' && (
+          <FolderName initial="" onSubmit={nameFolder} onCancel={() => setNaming(null)} />
+        )}
         {sources.length > 0 && <p className="sidebar-label">Sources</p>}
         {sources.map((source) => (
           <Fragment key={source.platform}>
@@ -365,10 +467,14 @@ export function MainView(): React.JSX.Element {
               Back
             </button>
           )}
-          {view.kind === 'library' && (
+          {listing && (
             <>
               <h1 className="screen-title">
-                {view.platform ? PLATFORM_LABELS[view.platform] : 'All saves'}
+                {view.kind === 'folder'
+                  ? (openFolder?.name ?? '')
+                  : view.platform
+                    ? PLATFORM_LABELS[view.platform]
+                    : 'All saves'}
               </h1>
               <span className="toolbar-meta tabular">{shown.length}</span>
             </>
@@ -394,13 +500,17 @@ export function MainView(): React.JSX.Element {
           )}
         </div>
 
-        {view.kind === 'library' && (
+        {listing && (
           <LibraryToolbar
             filter={filter}
             platforms={sources.map((source) => source.platform)}
             onQuery={changeQuery}
             onStatus={setStatus}
-            onPlatform={(platform) => setView({ kind: 'library', platform })}
+            onPlatform={
+              view.kind === 'library'
+                ? (platform) => setView({ kind: 'library', platform })
+                : undefined
+            }
           />
         )}
 
@@ -409,8 +519,10 @@ export function MainView(): React.JSX.Element {
             <HomeView
               saves={saves}
               sources={sources}
+              folders={filed}
               accelerator={accelerator}
               onOpenSource={(platform) => setView({ kind: 'library', platform })}
+              onOpenFolder={(folderId) => setView({ kind: 'folder', folderId })}
               onOpenSave={openSave}
             />
           ) : view.kind === 'save' ? (
@@ -418,6 +530,7 @@ export function MainView(): React.JSX.Element {
               <SaveDetail
                 key={`${openSaveData.id}:${view.edit}`}
                 save={openSaveData}
+                folders={folders}
                 editTitle={view.edit}
                 onOpenPlan={(planId) => setView({ kind: 'week', planId })}
               />
@@ -467,12 +580,13 @@ export function MainView(): React.JSX.Element {
           />
         )}
 
-        {view.kind === 'library' && (
+        {listing && (
           <SelectionBar
             count={picked.length}
             minutes={pickedLength.reduce((sum, item) => sum + item.minutes, 0)}
             guessed={pickedLength.some((item) => item.guessed)}
             onDeselect={() => setSelected([])}
+            onAddToFolder={() => void window.api.folders.pickMenu(pickedIds)}
             onPlan={() => setPlanning(pickedIds)}
           />
         )}

@@ -3,6 +3,8 @@ import type {
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
+  Folder,
+  FolderNameResult,
   GeminiKeyState,
   SetGeminiKeyResult,
   PlanDays,
@@ -78,6 +80,23 @@ export interface Api {
     /** Puts back the last arrangement. False when there is none or it no longer applies. */
     undoArrange(planId: string): Promise<boolean>
   }
+  /** Writes here also fire `saves.onChanged`, since they change a save's folder IDs. */
+  folders: {
+    /** By name, ignoring case. */
+    list(): Promise<Folder[]>
+    create(name: string): Promise<FolderNameResult>
+    rename(id: string, name: string): Promise<FolderNameResult>
+    /** False for an unknown folder. Saves already filed stay as they are. */
+    add(folderId: string, saveIds: string[]): Promise<boolean>
+    remove(folderId: string, saveId: string): Promise<boolean>
+    /** The sidebar row's menu. Rename arrives through `onRenameRequested`. */
+    rowMenu(id: string): Promise<void>
+    /** Files the saves in the folder picked. "New folder…" arrives through `onNewRequested`. */
+    pickMenu(saveIds: string[]): Promise<void>
+    /** Asks for a new folder, then files these saves in it. */
+    onNewRequested(cb: (saveIds: string[]) => void): () => void
+    onRenameRequested(cb: (id: string) => void): () => void
+  }
   shortcut: {
     get(): Promise<ShortcutState>
     set(accelerator: string): Promise<ShortcutState>
@@ -123,6 +142,15 @@ export const CHANNELS = {
   savesEditRequested: 'saves:editRequested',
   savesChanged: 'saves:changed',
   savesTakeHighlight: 'saves:takeHighlight',
+  foldersList: 'folders:list',
+  foldersCreate: 'folders:create',
+  foldersRename: 'folders:rename',
+  foldersAdd: 'folders:add',
+  foldersRemove: 'folders:remove',
+  foldersRowMenu: 'folders:rowMenu',
+  foldersPickMenu: 'folders:pickMenu',
+  foldersNewRequested: 'folders:newRequested',
+  foldersRenameRequested: 'folders:renameRequested',
   saveWindowOpen: 'saveWindow:open',
   saveWindowOpenWith: 'saveWindow:openWith',
   saveWindowOpenBlank: 'saveWindow:openBlank',

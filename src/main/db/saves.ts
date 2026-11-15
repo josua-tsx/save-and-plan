@@ -65,6 +65,7 @@ interface SaveRow {
   status: Save['status']
   done: number
   planned: number
+  folder_ids: string
   created_at: string
   updated_at: string
 }
@@ -75,7 +76,8 @@ const COLUMNS =
   'screenshot_path, extracted_text, image_description, summary, tags, status, ' +
   'EXISTS (SELECT 1 FROM plan_items p WHERE p.save_id = saves.id AND p.done = 1) AS done, ' +
   'EXISTS (SELECT 1 FROM plan_items p WHERE p.save_id = saves.id) AS planned, ' +
-  'created_at, updated_at'
+  '(SELECT json_group_array(f.folder_id) FROM folder_saves f WHERE f.save_id = saves.id) ' +
+  'AS folder_ids, created_at, updated_at'
 
 function parseTags(text: string | null): string[] {
   if (!text) return []
@@ -107,6 +109,7 @@ function toSave(row: SaveRow): Save {
     status: row.status,
     done: row.done === 1,
     planned: row.planned === 1,
+    folderIds: JSON.parse(row.folder_ids) as string[],
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }

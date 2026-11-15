@@ -29,6 +29,7 @@ function save(id: string, platform: Platform): Save {
     status: 'ready',
     done: false,
     planned: false,
+    folderIds: [],
     createdAt: '2026-11-14T00:00:00.000Z',
     updatedAt: '2026-11-14T00:00:00.000Z'
   }

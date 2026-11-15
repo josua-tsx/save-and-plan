@@ -13,6 +13,7 @@ const PATHS = {
   chevronRight: 'M6 3l5 5-5 5',
   magnifyingglass: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6 14 14',
   xmark: 'M4 4l8 8M12 4l-8 8',
+  folder: 'M2 4.5v8h12v-7H7.5L6 4H2.5z',
   ellipsis:
     'M3 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0M7 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0'
 }
