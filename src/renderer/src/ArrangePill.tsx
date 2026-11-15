@@ -94,7 +94,7 @@ export function ArrangePill({ planId, onRunning }: Props): React.JSX.Element {
         <input
           className="arrange-field"
           autoFocus
-          placeholder="Lighter on weekdays, long videos on Saturday…"
+          placeholder="Easy meals on weekdays, the long one on Sunday"
           aria-label="How to arrange the plan"
           maxLength={MAX_INSTRUCTION}
           value={instruction}
