@@ -17,7 +17,8 @@ const api: Api = {
     retry: (id) => ipcRenderer.invoke(CHANNELS.savesRetry, id),
     edit: (id, change) => ipcRenderer.invoke(CHANNELS.savesEdit, id, change),
     remove: (id) => ipcRenderer.invoke(CHANNELS.savesRemove, id),
-    cardMenu: (id) => ipcRenderer.invoke(CHANNELS.savesCardMenu, id),
+    removeMany: (ids) => ipcRenderer.invoke(CHANNELS.savesRemoveMany, ids),
+    cardMenu: (id, selected) => ipcRenderer.invoke(CHANNELS.savesCardMenu, id, selected),
     onEdit: (cb) => on<string>(CHANNELS.savesEditRequested, cb),
     onChanged: (cb) => on<void>(CHANNELS.savesChanged, () => cb()),
     takeHighlight: () => ipcRenderer.invoke(CHANNELS.savesTakeHighlight)

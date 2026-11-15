@@ -21,6 +21,14 @@ export function deleteSaveCopy(name: string, plans: string[]): ConfirmCopy {
   }
 }
 
+export function deleteSavesCopy(count: number, plans: string[]): ConfirmCopy {
+  const images = 'Their images will be deleted too.'
+  return {
+    message: `Delete ${count} saves?`,
+    detail: plans.length ? `They will be removed from ${list(plans.map(short))}. ${images}` : images
+  }
+}
+
 export function deleteFolderCopy(name: string, saves: number): ConfirmCopy {
   return {
     message: `Delete "${short(name)}"?`,

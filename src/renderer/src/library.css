@@ -731,6 +731,12 @@ img.sidebar-thumb {
   }
 }
 
+.selection-count,
+.selection-minutes,
+.selection-button {
+  white-space: nowrap;
+}
+
 .selection-count {
   font-size: 13px;
   font-weight: 600;

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { deleteFolderCopy, deletePlanCopy, deleteSaveCopy } from './confirmCopy'
+import { deleteFolderCopy, deletePlanCopy, deleteSaveCopy, deleteSavesCopy } from './confirmCopy'
 
 test('a save in no plan', () => {
   expect(deleteSaveCopy('Pasta night', [])).toEqual({
@@ -40,5 +40,15 @@ test('a plan', () => {
   })
   expect(deletePlanCopy('Week', 4).detail).toBe(
     'Its 4 items leave the plan. The saves stay in your library.'
+  )
+})
+
+test('several saves', () => {
+  expect(deleteSavesCopy(3, [])).toEqual({
+    message: 'Delete 3 saves?',
+    detail: 'Their images will be deleted too.'
+  })
+  expect(deleteSavesCopy(3, ['Week', 'Dinners']).detail).toBe(
+    'They will be removed from Week and Dinners. Their images will be deleted too.'
   )
 })

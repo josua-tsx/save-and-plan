@@ -13,6 +13,8 @@ interface CardProps {
   highlighted?: boolean
   selected?: boolean
   /** Shows the check circle that selects the card. */
+  /** The selected saves, so right-clicking one of several acts on all of them. */
+  menuIds?: string[]
   onToggleSelect?(): void
   /** Opens the save, or selects it when the library is selecting. */
   onCardClick(metaKey: boolean): void
@@ -29,6 +31,7 @@ export function SaveCard({
   save,
   highlighted = false,
   selected = false,
+  menuIds,
   onToggleSelect,
   onCardClick,
   cardRef
@@ -48,7 +51,7 @@ export function SaveCard({
       className={highlighted || selected ? 'card card-selected' : 'card'}
       onContextMenu={(event) => {
         event.preventDefault()
-        void window.api.saves.cardMenu(save.id)
+        void window.api.saves.cardMenu(save.id, menuIds)
       }}
     >
       <button

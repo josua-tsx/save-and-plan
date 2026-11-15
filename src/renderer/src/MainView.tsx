@@ -573,6 +573,7 @@ export function MainView(): React.JSX.Element {
                   save={save}
                   highlighted={save.id === highlightId}
                   selected={pickedIds.includes(save.id)}
+                  menuIds={pickedIds}
                   onToggleSelect={() => setSelected((current) => toggle(current, save.id))}
                   onCardClick={(metaKey) => {
                     const result = cardClick(pickedIds, save.id, metaKey)
@@ -603,6 +604,9 @@ export function MainView(): React.JSX.Element {
             guessed={pickedLength.some((item) => item.guessed)}
             onDeselect={() => setSelected([])}
             onAddToFolder={() => void window.api.folders.pickMenu(pickedIds)}
+            onDelete={() =>
+              void window.api.saves.removeMany(pickedIds).then((n) => n > 0 && setSelected([]))
+            }
             onPlan={() => setPlanning(pickedIds)}
           />
         )}
