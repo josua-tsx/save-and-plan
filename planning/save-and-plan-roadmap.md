@@ -184,11 +184,11 @@ What this decides:
 
 **Work:**
 
-- [ ] Settings screen to enter the Gemini key, stored in the Keychain.
+- [x] Settings screen to enter the Gemini key, stored in the Keychain.
 - [x] Swift helper that runs Apple Vision text reading on an image and prints JSON. Bundle it with the app (FR-10).
 - [x] Start `fm serve` from the app when needed and call it for summaries and tags (FR-12).
-- [ ] Gemini image descriptions for screenshots and thumbnails (FR-10).
-- [ ] Handle a missing key and an unavailable Apple model as described in the edge cases. The Apple half is done: an unavailable model retries, then leaves the save partial with everything else kept.
+- [x] Gemini image descriptions for screenshots and thumbnails (FR-10).
+- [x] Handle a missing key and an unavailable Apple model as described in the edge cases. The Apple half is done: an unavailable model retries, then leaves the save partial with everything else kept.
 - [x] Decide how to get YouTube transcripts for summaries, or summarize from title and description only. Decided: summaries use the title, channel, and the description from the watch page. Transcripts stay out, since the only working method uses YouTube's private player API.
 
 **Acceptance checks:**
@@ -200,6 +200,8 @@ What this decides:
 - Watching network traffic while saving a screenshot shows calls only to the platform's site and Gemini.
 
 **Gate B result, 2026-11-15:** pass, with a free-tier key. Chosen models: `gemini-embedding-2` for search (3,072 numbers per embedding, about 0.5 s) and `gemini-3.5-flash` for image descriptions (about 11 s, two sentences as asked). `gemini-embedding-001` and `gemini-2.5-flash` also worked, but 2.5's description ran past two sentences into bullet points. Free-tier rate limits still need reading off Google's pricing page. Free-tier content may be used by Google to improve its products, and turning on billing stops that.
+
+**Gemini result, 2026-11-15:** checked in the running app. A pasted screenshot of the app's own Home screen got the description "This screenshot shows the dark-mode interface of a link-saving tool featuring a "Just saved" section and collections organized by source platform…". With the key removed, a new screenshot ended partial. A fake key saved in Settings was not found anywhere in the data folder, only its encrypted form. Not checked by hand: network traffic while saving.
 
 **Local AI result, 2026-11-15:** checked in the running app on 14 real saves. Every save got its image text read and a summary with tags, including a pasted screenshot of an article ("An article discusses the importance of craft and context in app design before launching new apps."). Summaries are good. Tags sometimes include a stray word, such as "diaper" on a design article. Not run by hand: turning Apple Intelligence off. Automated tests cover that path. The Gemini items wait on gate B.
 
