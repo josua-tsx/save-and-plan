@@ -4,10 +4,10 @@ import type { Save } from '@shared/types'
 import type { SavesRepo } from '../db/saves'
 import { saveStatus, type JobStatus } from './status'
 
-export type StepName = 'extract'
+export type StepName = 'extract' | 'read_text' | 'understand'
 
-/** Every save runs these steps in order. Later phases append theirs. */
-export const STEP_ORDER: StepName[] = ['extract']
+/** Every save runs these steps in order. A step that fails for good still hands off to the next. */
+export const STEP_ORDER: StepName[] = ['extract', 'read_text', 'understand']
 
 /** Resolves with the outcome. Throwing means "try again later". */
 export type Step = (save: Save) => Promise<'done' | 'empty'>
@@ -104,6 +104,10 @@ export function createJobQueue({
     (job: JobRow, outcome: 'done' | 'empty' | { error: string }): boolean => {
       if (isRunning.get(job.id)!.n === 0) return false
       const at = iso()
+      const queueNext = (): void => {
+        const next = STEP_ORDER[STEP_ORDER.indexOf(job.step) + 1]
+        if (next) insertJob.run(randomUUID(), job.save_id, next, at, at, at)
+      }
       if (typeof outcome === 'string') {
         setJob.run({
           id: job.id,
@@ -113,8 +117,7 @@ export function createJobQueue({
           runAfter: at,
           at
         })
-        const next = STEP_ORDER[STEP_ORDER.indexOf(job.step) + 1]
-        if (next) insertJob.run(randomUUID(), job.save_id, next, at, at, at)
+        queueNext()
       } else {
         const attempts = job.attempts + 1
         const failed = attempts >= MAX_ATTEMPTS
@@ -129,6 +132,7 @@ export function createJobQueue({
           runAfter,
           at
         })
+        if (failed) queueNext()
       }
       saves.setStatus(job.save_id, saveStatus(statusesOf.all(job.save_id).map((r) => r.status)))
       return true

@@ -47,6 +47,10 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX jobs_save ON jobs(save_id);
   -- Saves from before background processing existed get processed once.
   UPDATE saves SET status = 'processing' WHERE kind = 'link' AND status = 'ready';
+  `,
+  `
+  -- Saves from before AI processing existed run through every step once.
+  UPDATE saves SET status = 'processing' WHERE summary IS NULL;
   `
 ]
 
