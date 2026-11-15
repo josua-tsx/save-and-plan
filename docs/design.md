@@ -163,7 +163,7 @@ Checked on 2026-11-14.
 
 ### Data
 
-- **FR-26:** Export writes the whole library (database and screenshots) to a folder or zip you choose.
+- **FR-26:** Export writes the whole library (database and screenshots) to a folder or zip you choose. Since 2026-11-15, Settings can also import an export, adding the saves that aren't already here ([spec](superpowers/specs/2026-11-15-settings-redesign.md)).
 - **FR-27:** Deleting a save removes it from all plans and deletes its files.
 
 ## 9. Non-functional requirements

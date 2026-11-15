@@ -1,10 +1,12 @@
 import {
   app,
+  type BrowserWindow,
   clipboard,
   dialog,
   globalShortcut,
   Menu,
   nativeImage,
+  nativeTheme,
   Notification,
   powerMonitor,
   safeStorage,
@@ -37,6 +39,9 @@ import { registerIpc } from './ipc'
 import { createNavigation } from './navigation'
 import { createReminderScheduler, dueReminders, reminderText } from './reminders'
 import { exportLibrary } from './library/export'
+import { importLibrary } from './library/import'
+import { readAppearance } from './appearance'
+import type { ImportSummary } from '@shared/types'
 import { createKeywordSearch } from './search/keyword'
 import { createSearch } from './search/semantic'
 import { createJobQueue } from './jobs/queue'
@@ -76,6 +81,7 @@ if (!app.requestSingleInstanceLock()) {
     const db = openDatabase(join(mediaRoot, 'library.db'))
     const saves = createSavesRepo(db)
     const settings = createSettingsStore(db)
+    nativeTheme.themeSource = readAppearance(settings)
     const saveWindow = createSaveWindow()
     const settingsWindow = createSettingsWindow()
     const keys = createKeyStore({
@@ -171,34 +177,67 @@ if (!app.requestSingleInstanceLock()) {
       main.send(CHANNELS.appNavigate, 'today')
     }
 
-    let exporting = false
-    async function exportFromMenu(): Promise<void> {
-      if (exporting) return
-      exporting = true
+    async function pickFolder(
+      window: BrowserWindow | null,
+      options: Electron.OpenDialogOptions
+    ): Promise<string | null> {
+      const picked = window
+        ? await dialog.showOpenDialog(window, options)
+        : await dialog.showOpenDialog(options)
+      return picked.canceled ? null : (picked.filePaths[0] ?? null)
+    }
+
+    // One at a time, since both write to the library or its folder.
+    let busy = false
+    async function exportTo(window: BrowserWindow | null): Promise<boolean> {
+      if (busy) return false
+      busy = true
       try {
         // The app is often running from the menu bar alone, behind other apps.
-        app.focus({ steal: true })
-        const picked = await dialog.showOpenDialog({
+        if (!window) app.focus({ steal: true })
+        const destination = await pickFolder(window, {
           title: 'Export library',
           buttonLabel: 'Export',
           properties: ['openDirectory', 'createDirectory']
         })
-        if (picked.canceled || !picked.filePaths[0]) return
-        const folder = await exportLibrary({
-          db,
-          mediaRoot,
-          destination: picked.filePaths[0],
-          now: new Date()
-        })
+        if (!destination) return false
+        const folder = await exportLibrary({ db, mediaRoot, destination, now: new Date() })
         shell.showItemInFolder(folder)
+        return true
       } catch (error) {
-        await dialog.showMessageBox({
-          type: 'warning',
+        const options = {
+          type: 'warning' as const,
           message: "Couldn't export the library.",
           detail: error instanceof Error ? error.message : String(error)
-        })
+        }
+        if (window) await dialog.showMessageBox(window, options)
+        else await dialog.showMessageBox(options)
+        return false
       } finally {
-        exporting = false
+        busy = false
+      }
+    }
+
+    async function importFrom(window: BrowserWindow | null): Promise<ImportSummary | null> {
+      if (busy) return null
+      busy = true
+      try {
+        const source = await pickFolder(window, {
+          title: 'Import library',
+          buttonLabel: 'Import',
+          properties: ['openDirectory']
+        })
+        if (!source) return null
+        const result = await importLibrary({ db, mediaRoot, source })
+        if (!result.ok) return result
+        for (const id of result.processing) queue.enqueue(id)
+        main.send(CHANNELS.savesChanged, undefined)
+        return { ok: true, added: result.added, skipped: result.skipped }
+      } catch (error) {
+        console.error('import failed', error)
+        return { ok: false, error: 'failed' }
+      } finally {
+        busy = false
       }
     }
 
@@ -221,7 +260,7 @@ if (!app.requestSingleInstanceLock()) {
           {
             open: () => main.show(),
             saveLink: () => saveWindow.open(null),
-            exportLibrary: () => void exportFromMenu(),
+            exportLibrary: () => void exportTo(null),
             openToday,
             toggleLogin: () =>
               app.setLoginItemSettings({ openAtLogin: !app.getLoginItemSettings().openAtLogin }),
@@ -294,6 +333,8 @@ if (!app.requestSingleInstanceLock()) {
       navigation,
       keys,
       settingsWindow,
+      settings,
+      library: { exportTo, importFrom },
       onSaveWindowShown: () => {
         if (logTiming && pressedAt !== null) {
           console.log(`save window shown in ${Math.round(performance.now() - pressedAt)} ms`)

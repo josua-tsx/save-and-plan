@@ -34,6 +34,14 @@ export interface Folder {
   createdAt: string
 }
 
+/** System follows macOS. */
+export type Appearance = 'system' | 'light' | 'dark'
+
+/** Null from `importLibrary` means the folder picker was cancelled. */
+export type ImportSummary =
+  | { ok: true; added: number; skipped: number }
+  | { ok: false; error: 'not_export' | 'newer' | 'failed' }
+
 export type FolderNameResult =
   { ok: true; folder: Folder } | { ok: false; error: 'invalid' | 'taken' }
 

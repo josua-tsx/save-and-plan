@@ -67,7 +67,11 @@ const api: Api = {
     openWindow: () => ipcRenderer.send(CHANNELS.settingsOpen),
     geminiKeyState: () => ipcRenderer.invoke(CHANNELS.settingsGeminiKeyState),
     setGeminiKey: (key) => ipcRenderer.invoke(CHANNELS.settingsSetGeminiKey, key),
-    clearGeminiKey: () => ipcRenderer.invoke(CHANNELS.settingsClearGeminiKey)
+    clearGeminiKey: () => ipcRenderer.invoke(CHANNELS.settingsClearGeminiKey),
+    appearance: () => ipcRenderer.invoke(CHANNELS.settingsAppearance),
+    setAppearance: (value) => ipcRenderer.invoke(CHANNELS.settingsSetAppearance, value),
+    exportLibrary: () => ipcRenderer.invoke(CHANNELS.settingsExportLibrary),
+    importLibrary: () => ipcRenderer.invoke(CHANNELS.settingsImportLibrary)
   },
   app: {
     takeNavigation: () => ipcRenderer.invoke(CHANNELS.appTakeNavigation),

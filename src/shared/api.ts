@@ -1,4 +1,5 @@
 import type {
+  Appearance,
   ArrangeResult,
   CreatePlanInput,
   CreatePlanResult,
@@ -6,6 +7,7 @@ import type {
   Folder,
   FolderNameResult,
   GeminiKeyState,
+  ImportSummary,
   SetGeminiKeyResult,
   PlanDays,
   Platform,
@@ -107,6 +109,13 @@ export interface Api {
     /** Never returns the key. Only the settings window may call this and `clearGeminiKey`. */
     setGeminiKey(key: string): Promise<SetGeminiKeyResult>
     clearGeminiKey(): Promise<GeminiKeyState>
+    appearance(): Promise<Appearance>
+    /** Applies to every window at once. Only the settings window may call this and the two below. */
+    setAppearance(value: Appearance): Promise<Appearance>
+    /** Asks for a folder, writes the export there, and reveals it. False when cancelled or failed. */
+    exportLibrary(): Promise<boolean>
+    /** Asks for an export folder and adds what's new. Null when cancelled. */
+    importLibrary(): Promise<ImportSummary | null>
   }
   app: {
     /** The view a notification click asked for, once. The library asks after every load. */
@@ -163,6 +172,10 @@ export const CHANNELS = {
   settingsGeminiKeyState: 'settings:geminiKeyState',
   settingsSetGeminiKey: 'settings:setGeminiKey',
   settingsClearGeminiKey: 'settings:clearGeminiKey',
+  settingsAppearance: 'settings:appearance',
+  settingsSetAppearance: 'settings:setAppearance',
+  settingsExportLibrary: 'settings:exportLibrary',
+  settingsImportLibrary: 'settings:importLibrary',
   appTakeNavigation: 'app:takeNavigation',
   appNavigate: 'app:navigate'
 } as const
