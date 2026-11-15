@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Fetcher } from '../extract/types'
-import { describeImage, GeminiKeyRejected } from './gemini'
+import { describeImage, GeminiKeyRejected, GeminiRateLimited, generateJson } from './gemini'
 
 const image = { bytes: new Uint8Array([1, 2, 3]), mimeType: 'image/jpeg' as const }
 
@@ -56,7 +56,7 @@ describe('describeImage', () => {
   it('a 429 throws', async () => {
     await expect(
       describeImage({ key: 'k', model: 'm', image, fetch: respond(429, {}) })
-    ).rejects.toThrow('Gemini HTTP 429')
+    ).rejects.toThrow('Gemini rate limit reached')
   })
 
   it('a fetch that throws is replaced with a message that cannot hold the key', async () => {
@@ -86,5 +86,69 @@ describe('describeImage', () => {
       fetch: respond(500, { error: { message: 'boom' } })
     }).catch((e: Error) => e)
     expect(String(error)).not.toContain('secret-key')
+  })
+})
+
+describe('generateJson', () => {
+  const schema = { type: 'object', properties: { i1: { type: 'string' } }, required: ['i1'] }
+
+  it('a 429 throws GeminiRateLimited', async () => {
+    const fetch = respond(429, { error: { code: 429 } })
+    await expect(
+      generateJson({ key: 'k', model: 'm', system: 's', user: 'u', schema, fetch })
+    ).rejects.toBeInstanceOf(GeminiRateLimited)
+  })
+
+  it('generateJson sends the schema and returns the text', async () => {
+    const fetch = respond(200, answer('{"i1":"2026-11-16"}'))
+    const text = await generateJson({
+      key: 'k',
+      model: 'gemini-2.5-flash',
+      system: 'Arrange things.',
+      user: 'Items: i1',
+      schema,
+      fetch
+    })
+    expect(text).toBe('{"i1":"2026-11-16"}')
+    const { url, init } = fetch.calls[0]
+    expect(url).toContain('/gemini-2.5-flash:generateContent')
+    const body = JSON.parse(String(init?.body))
+    expect(body.generationConfig).toEqual({
+      responseMimeType: 'application/json',
+      responseJsonSchema: schema
+    })
+    expect(body.systemInstruction.parts[0].text).toBe('Arrange things.')
+    expect(body.contents).toEqual([{ role: 'user', parts: [{ text: 'Items: i1' }] }])
+  })
+
+  it('an answer with no text is null', async () => {
+    const fetch = respond(200, {})
+    expect(
+      await generateJson({ key: 'k', model: 'm', system: 's', user: 'u', schema, fetch })
+    ).toBeNull()
+  })
+
+  it('an aborted signal stops the request', async () => {
+    let seen: AbortSignal | undefined
+    const fetch: Fetcher = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        seen = init?.signal ?? undefined
+        if (seen?.aborted) reject(new DOMException('aborted', 'AbortError'))
+        seen?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      })
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      generateJson({
+        key: 'k',
+        model: 'm',
+        system: 's',
+        user: 'u',
+        schema,
+        fetch,
+        signal: controller.signal
+      })
+    ).rejects.toThrow()
+    expect(seen?.aborted).toBe(true)
   })
 })
