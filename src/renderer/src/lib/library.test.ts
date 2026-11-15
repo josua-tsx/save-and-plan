@@ -21,6 +21,7 @@ function save(id: string, overrides: Partial<Save> = {}): Save {
     tags: [],
     status: 'ready',
     done: false,
+    planned: false,
     createdAt: '2026-11-15T00:00:00.000Z',
     updatedAt: '2026-11-15T00:00:00.000Z',
     ...overrides
@@ -52,6 +53,14 @@ describe('filterSaves', () => {
   it('status and source filters apply to search results', () => {
     const filter: LibraryFilter = { query: 'adobo', status: 'not_done', platform: 'tiktok' }
     expect(ids(filterSaves(saves, filter, ['b', 'a', 'c']))).toEqual(['c'])
+  })
+})
+
+describe('planned filters', () => {
+  it('planned and not planned filters', () => {
+    const saves = [save('a', { planned: true }), save('b'), save('c', { planned: true })]
+    expect(ids(filterSaves(saves, { ...ANY, status: 'planned' }, null))).toEqual(['a', 'c'])
+    expect(ids(filterSaves(saves, { ...ANY, status: 'not_planned' }, null))).toEqual(['b'])
   })
 })
 

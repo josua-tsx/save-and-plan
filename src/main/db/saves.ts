@@ -50,14 +50,18 @@ interface SaveRow {
   tags: string | null
   status: Save['status']
   done: number
+  planned: number
   created_at: string
   updated_at: string
 }
 
+// The saves.done column is unused: a save is done when any of its plan items is.
 const COLUMNS =
   'id, kind, url, platform, note, title, author, caption, duration_seconds, thumbnail_path, ' +
-  'screenshot_path, extracted_text, image_description, summary, tags, status, done, created_at, ' +
-  'updated_at'
+  'screenshot_path, extracted_text, image_description, summary, tags, status, ' +
+  'EXISTS (SELECT 1 FROM plan_items p WHERE p.save_id = saves.id AND p.done = 1) AS done, ' +
+  'EXISTS (SELECT 1 FROM plan_items p WHERE p.save_id = saves.id) AS planned, ' +
+  'created_at, updated_at'
 
 function parseTags(text: string | null): string[] {
   if (!text) return []
@@ -88,6 +92,7 @@ function toSave(row: SaveRow): Save {
     tags: parseTags(row.tags),
     status: row.status,
     done: row.done === 1,
+    planned: row.planned === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   }

@@ -95,6 +95,31 @@ export const MIGRATIONS: string[] = [
     VALUES (new.rowid, new.title, new.note, new.tags, new.summary, new.author, new.caption,
       new.extracted_text, new.image_description);
   END;
+  `,
+  `
+  CREATE TABLE plans (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    start_day TEXT NOT NULL,
+    end_day TEXT NOT NULL,
+    daily_minutes INTEGER,
+    reminder_time TEXT NOT NULL DEFAULT '09:00',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE plan_items (
+    id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    save_id TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
+    day TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    done_at TEXT,
+    rolled_from TEXT,
+    UNIQUE (plan_id, save_id)
+  );
+  CREATE INDEX plan_items_day ON plan_items(day);
+  CREATE INDEX plan_items_save ON plan_items(save_id);
   `
 ]
 

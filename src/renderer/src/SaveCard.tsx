@@ -12,6 +12,11 @@ import {
 interface CardProps {
   save: Save
   highlighted?: boolean
+  selected?: boolean
+  /** Shows the check circle that selects the card. */
+  onToggleSelect?(): void
+  /** Replaces opening the post, so the library can turn clicks into selection. */
+  onCardClick?(metaKey: boolean): void
   cardRef?: (element: HTMLButtonElement | null) => void
 }
 
@@ -21,7 +26,14 @@ const PARTIAL_COPY: Partial<Record<Save['platform'], string>> = {
 const PARTIAL_DEFAULT = "Couldn't read this post. Your link and note are saved."
 
 /** A grid tile. Retry sits beside the open button, since a button can't hold another button. */
-export function SaveCard({ save, highlighted = false, cardRef }: CardProps): React.JSX.Element {
+export function SaveCard({
+  save,
+  highlighted = false,
+  selected = false,
+  onToggleSelect,
+  onCardClick,
+  cardRef
+}: CardProps): React.JSX.Element {
   const photo = photoOf(save)
   const processing = save.status === 'processing'
   const partial = save.status === 'partial'
@@ -33,13 +45,14 @@ export function SaveCard({ save, highlighted = false, cardRef }: CardProps): Rea
   if (highlighted) meta.push('Already saved')
 
   return (
-    <article className={highlighted ? 'card card-selected' : 'card'}>
+    <article className={highlighted || selected ? 'card card-selected' : 'card'}>
       <button
         ref={cardRef}
         type="button"
         className="card-open"
-        onClick={() => {
-          if (save.url) void window.api.saves.openOriginal(save.id)
+        onClick={(event) => {
+          if (onCardClick) onCardClick(event.metaKey)
+          else if (save.url) void window.api.saves.openOriginal(save.id)
         }}
       >
         {tile === 'photo' && photo ? (
@@ -72,6 +85,15 @@ export function SaveCard({ save, highlighted = false, cardRef }: CardProps): Rea
         {tile && save.note && <span className="card-note">{save.note}</span>}
         <span className="card-meta tabular">{meta.filter(Boolean).join(' · ')}</span>
       </button>
+      {onToggleSelect && (
+        <button
+          type="button"
+          className="card-check"
+          aria-label={`Select ${title ?? 'this save'}`}
+          aria-pressed={selected}
+          onClick={onToggleSelect}
+        />
+      )}
       {partial && (
         <button
           type="button"

@@ -28,6 +28,7 @@ function save(id: string, platform: Platform): Save {
     tags: [],
     status: 'ready',
     done: false,
+    planned: false,
     createdAt: '2026-11-14T00:00:00.000Z',
     updatedAt: '2026-11-14T00:00:00.000Z'
   }

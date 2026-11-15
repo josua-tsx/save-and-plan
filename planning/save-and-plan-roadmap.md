@@ -214,7 +214,7 @@ What this decides:
 - [x] Add the FTS5 keyword index.
 - [ ] Search: embed the query, compare against all saves, merge with keyword results, boost exact keyword hits (FR-14).
 - [ ] Fall back to keyword-only search when offline (FR-15).
-- [ ] Filters for platform, done or not done, and planned or not planned (FR-16). Platform and done are built. Planned waits for Phase 5.
+- [x] Filters for platform, done or not done, and planned or not planned (FR-16). Planned and Not planned arrived with Phase 5a.
 - [ ] Unit tests for result merging.
 
 **Acceptance checks:**
@@ -234,15 +234,15 @@ What this decides:
 
 **Work:**
 
-- [ ] Add the `plans` and `plan_items` tables.
-- [ ] Add today's plan strip above the library in the main window, showing a "Plan these" button when no plan is running.
-- [ ] Select saves in the library and create a plan with a name, start date, and end date (FR-17).
-- [ ] Spread by count, or by time when a daily minutes budget is set, using 15 minutes for unknown lengths (FR-18).
+- [x] Add the `plans` and `plan_items` tables.
+- [x] ~~Add today's plan strip above the library~~ Replaced by the design doc's 2026-11-15 layout: a Today screen, a Today bar along the bottom of Home, and "Plan these" when no plan is running.
+- [x] Select saves in the library and create a plan with a name, start date, and end date (FR-17).
+- [x] Spread by count, or by time when a daily minutes budget is set, using 15 minutes for unknown lengths (FR-18).
 - [ ] Week view with drag between days and reordering within a day (FR-19).
-- [ ] Mark items done. Roll unfinished past items forward (FR-21).
-- [ ] Allow a save in several plans (FR-22).
-- [ ] Remove deleted saves from plans (FR-27).
-- [ ] Unit tests for spreading by count, spreading by time, and roll-forward.
+- [x] Mark items done. Roll unfinished past items forward (FR-21).
+- [x] Allow a save in several plans (FR-22).
+- [x] Remove deleted saves from plans (FR-27). The database drops a deleted save's plan items. The app has no delete button yet.
+- [x] Unit tests for spreading by count, spreading by time, and roll-forward.
 
 **Acceptance checks:**
 
@@ -251,6 +251,8 @@ What this decides:
 - Dragging an item to another day keeps it there after restarting.
 - An item not marked done yesterday appears today.
 - Opening the main window during a plan shows today's items above the library. With no plan running, it shows the "Plan these" button.
+
+**Phase 5a result, 2026-11-15:** checked in the running app on real saves. Four saves picked with the check circle and plain clicks showed "4 selected · about 25 min". Spread evenly over 7 days, the preview put one on each of four separate days. With 45 minutes a day, all 25 minutes went on the first day. Creating the plan opened Today with a budget bar, and checking Rick Astley moved it to "4 of 45 min" and the sidebar to "3 left". An item moved to yesterday in the database came back at the end of today, tagged "from Sat". Home's bar read "Nothing planned" with "Plan these" before the plan, and "Today · 0 of 4 done · 45 min left" during it. The test plan was deleted afterward. The 7-recipes and 6-videos checks are covered by unit tests rather than by hand. The week view, dragging and the restart check wait for Phase 5b.
 
 ### Phase 6: daily reminders
 

@@ -26,6 +26,11 @@ const api: Api = {
     close: () => ipcRenderer.send(CHANNELS.saveWindowClose),
     shown: () => ipcRenderer.send(CHANNELS.saveWindowShown)
   },
+  plans: {
+    today: () => ipcRenderer.invoke(CHANNELS.plansToday),
+    create: (input) => ipcRenderer.invoke(CHANNELS.plansCreate, input),
+    setDone: (itemId, done) => ipcRenderer.invoke(CHANNELS.plansSetDone, itemId, done)
+  },
   shortcut: {
     get: () => ipcRenderer.invoke(CHANNELS.shortcutGet),
     set: (accelerator) => ipcRenderer.invoke(CHANNELS.shortcutSet, accelerator)

@@ -1,39 +1,55 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import type { Platform, Save, ShortcutState } from '@shared/types'
+import { localDay } from '@shared/days'
+import type { Platform, Save, ShortcutState, TodayView as TodayData } from '@shared/types'
 import { HomeView } from './HomeView'
 import { Icon, type IconName } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
 import { PLATFORM_LABELS, groupBySource, mediaUrl, photoOf } from './lib/format'
 import { singleImage } from './lib/images'
 import { emptyMessage, filterSaves, type LibraryFilter, type StatusFilter } from './lib/library'
+import { leftLabel } from './lib/planCopy'
+import { cardClick, toggle } from './lib/selection'
+import { itemMinutes } from '@shared/spread'
 import { LibraryToolbar, SearchField } from './LibraryToolbar'
 import { SaveCard } from './SaveCard'
+import { NewPlanSheet } from './NewPlanSheet'
+import { SelectionBar } from './SelectionBar'
 import { ShortcutBanner } from './ShortcutBanner'
+import { TodayBar, TodayView } from './TodayView'
 import './library.css'
 
 /** `platform: null` is All saves. */
-type View = { kind: 'home' } | { kind: 'library'; platform: Platform | null }
+type View = { kind: 'home' } | { kind: 'today' } | { kind: 'library'; platform: Platform | null }
 
 const DEFAULT_ACCELERATOR = 'Control+Alt+S'
 const MESSAGE_MS = 3000
 const SEARCH_DELAY_MS = 150
+const DAY_CHECK_MS = 60_000
 
 export function MainView(): React.JSX.Element {
   const [saves, setSaves] = useState<Save[] | null>(null)
+  const [today, setToday] = useState<TodayData | null>(null)
   const [shortcut, setShortcut] = useState<ShortcutState | null>(null)
   const [view, setView] = useState<View>({ kind: 'home' })
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('any')
+  const [selected, setSelected] = useState<string[]>([])
+  const [planning, setPlanning] = useState<string[] | null>(null)
   const [ranked, setRanked] = useState<{ query: string; ids: string[] } | null>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
+  const loads = useRef({ saves: 0, today: 0 })
 
   useEffect(() => {
     // The highlight is asked for after each load, not carried on the event, so it still
     // arrives when this window was closed at the moment a duplicate was found.
     async function load(): Promise<void> {
-      setSaves(await window.api.saves.list())
+      const savesLoad = ++loads.current.saves
+      const todayLoad = ++loads.current.today
+      const [list, plans] = await Promise.all([window.api.saves.list(), window.api.plans.today()])
+      if (savesLoad === loads.current.saves) setSaves(list)
+      if (todayLoad === loads.current.today) setToday(plans)
       const highlight = await window.api.saves.takeHighlight()
       if (highlight) {
         setView({ kind: 'library', platform: null })
@@ -43,6 +59,27 @@ export function MainView(): React.JSX.Element {
     void load()
     void window.api.shortcut.get().then(setShortcut)
     return window.api.saves.onChanged(() => void load())
+  }, [])
+
+  // Today changes at midnight even when nothing is saved, and the window may sit open for days.
+  useEffect(() => {
+    let day = localDay(new Date())
+    const reload = (): void => {
+      const todayLoad = ++loads.current.today
+      void window.api.plans.today().then((plans) => {
+        if (todayLoad === loads.current.today) setToday(plans)
+      })
+    }
+    const timer = setInterval(() => {
+      if (localDay(new Date()) === day) return
+      day = localDay(new Date())
+      reload()
+    }, DAY_CHECK_MS)
+    window.addEventListener('focus', reload)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', reload)
+    }
   }, [])
 
   useEffect(() => {
@@ -127,21 +164,52 @@ export function MainView(): React.JSX.Element {
   const pending = searching && ranked?.query !== query
   const shown = filterSaves(saves ?? [], filter, searching ? (ranked?.ids ?? []) : null)
 
+  // Only saves on screen count, so a filter or a deleted save never plans something unseen.
+  const picked =
+    view.kind === 'library'
+      ? selected.flatMap((id) => shown.find((save) => save.id === id) ?? [])
+      : []
+  const pickedIds = picked.map((save) => save.id)
+  const pickedLength = picked.map((save) => itemMinutes(save.durationSeconds))
+  const sheetSaves = (planning ?? []).flatMap((id) => saves?.find((save) => save.id === id) ?? [])
+  const sheetOpen = sheetSaves.length > 0
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      if (event.key === 'Escape' && !sheetOpen) setSelected([])
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [sheetOpen])
+
   function changeQuery(next: string): void {
     setQuery(next)
     if (!next.trim()) setRanked(null)
   }
 
   function isSelected(candidate: View): boolean {
-    if (candidate.kind === 'home') return view.kind === 'home'
+    if (candidate.kind !== 'library') return view.kind === candidate.kind
     return view.kind === 'library' && view.platform === candidate.platform
   }
+
+  function planThese(): void {
+    changeQuery('')
+    setSelected([])
+    setStatus('not_planned')
+    setView({ kind: 'library', platform: null })
+  }
+
+  const leftToday = (today?.plans ?? [])
+    .flatMap((entry) => entry.items)
+    .filter((item) => !item.done).length
 
   function row(
     target: View,
     label: string,
     lead: IconName | { photo: string | null },
-    count?: number
+    count?: number | string
   ): React.JSX.Element {
     return (
       <button
@@ -189,6 +257,25 @@ export function MainView(): React.JSX.Element {
             )}
           </Fragment>
         ))}
+        <div className="sidebar-footer">
+          {row(
+            { kind: 'today' },
+            'Today',
+            'checkmarkCircle',
+            today?.plans.length ? leftLabel(leftToday) : undefined
+          )}
+          {today?.running.map((entry) => (
+            <button
+              key={entry.plan.id}
+              type="button"
+              className="sidebar-row"
+              onClick={() => setView({ kind: 'today' })}
+            >
+              <Icon name="calendar" />
+              <span className="sidebar-row-label">{entry.plan.name}</span>
+            </button>
+          ))}
+        </div>
       </nav>
 
       <main className="content">
@@ -240,17 +327,27 @@ export function MainView(): React.JSX.Element {
               accelerator={accelerator}
               onOpenSource={(platform) => setView({ kind: 'library', platform })}
             />
+          ) : view.kind === 'today' ? (
+            today && <TodayView today={today} onPlanThese={planThese} />
           ) : shown.length === 0 && pending ? null : shown.length === 0 ? (
             <p className="empty">
               {emptyMessage(filter, saves.length, formatAccelerator(accelerator))}
             </p>
           ) : (
-            <div className="grid library-grid">
+            <div className={picked.length ? 'grid library-grid selecting' : 'grid library-grid'}>
               {shown.map((save) => (
                 <SaveCard
                   key={save.id}
                   save={save}
                   highlighted={save.id === highlightId}
+                  selected={pickedIds.includes(save.id)}
+                  onToggleSelect={() => setSelected((current) => toggle(current, save.id))}
+                  onCardClick={(metaKey) => {
+                    const result = cardClick(pickedIds, save.id, metaKey)
+                    if ('open' in result) {
+                      if (save.url) void window.api.saves.openOriginal(save.id)
+                    } else setSelected(result.selected)
+                  }}
                   cardRef={(element) => {
                     if (element) cards.current.set(save.id, element)
                     else cards.current.delete(save.id)
@@ -259,6 +356,35 @@ export function MainView(): React.JSX.Element {
               ))}
             </div>
           ))}
+
+        {view.kind === 'home' && today && (
+          <TodayBar
+            today={today}
+            onOpen={() => setView({ kind: 'today' })}
+            onPlanThese={planThese}
+          />
+        )}
+
+        {view.kind === 'library' && (
+          <SelectionBar
+            count={picked.length}
+            minutes={pickedLength.reduce((sum, item) => sum + item.minutes, 0)}
+            guessed={pickedLength.some((item) => item.guessed)}
+            onDeselect={() => setSelected([])}
+            onPlan={() => setPlanning(pickedIds)}
+          />
+        )}
+        {sheetOpen && (
+          <NewPlanSheet
+            saves={sheetSaves}
+            onClose={() => setPlanning(null)}
+            onCreated={() => {
+              setPlanning(null)
+              setSelected([])
+              setView({ kind: 'today' })
+            }}
+          />
+        )}
       </main>
     </div>
   )

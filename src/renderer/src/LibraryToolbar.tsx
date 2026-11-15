@@ -17,7 +17,9 @@ const MAX_QUERY = 500
 const STATUSES: Record<StatusFilter, string> = {
   any: 'Any status',
   not_done: 'Not done',
-  done: 'Done'
+  done: 'Done',
+  planned: 'Planned',
+  not_planned: 'Not planned'
 }
 
 export function SearchField({

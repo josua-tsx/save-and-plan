@@ -18,10 +18,57 @@ export interface Save {
   summary: string | null
   tags: string[]
   status: 'processing' | 'ready' | 'partial'
+  /** True when any of its plan items is checked. */
   done: boolean
+  /** True when it is in any plan. */
+  planned: boolean
   createdAt: string
   updatedAt: string
 }
+
+/** Days are local dates as YYYY-MM-DD. */
+export interface Plan {
+  id: string
+  name: string
+  startDay: string
+  endDay: string
+  dailyMinutes: number | null
+  createdAt: string
+}
+
+export interface TodayItem {
+  id: string
+  save: Save
+  done: boolean
+  minutes: number
+  guessed: boolean
+  /** The day it was first planned for, when unchecked days moved it forward. */
+  rolledFrom: string | null
+}
+
+export interface TodayPlan {
+  plan: Plan
+  dayNumber: number
+  dayCount: number
+  items: TodayItem[]
+}
+
+export interface TodayView {
+  day: string
+  plans: TodayPlan[]
+  tomorrow: TodayItem[]
+  running: { plan: Plan; left: number }[]
+}
+
+export interface CreatePlanInput {
+  name: string
+  startDay: string
+  endDay: string
+  dailyMinutes: number | null
+  saveIds: string[]
+}
+
+export type CreatePlanResult = { ok: true; plan: Plan } | { ok: false; error: 'invalid' | 'failed' }
 
 export type CreateSaveResult =
   | { ok: true; save: Save; duplicate: boolean }

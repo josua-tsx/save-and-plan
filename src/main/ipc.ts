@@ -1,6 +1,15 @@
 import { ipcMain, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
-import type { CreateSaveResult, Save, ShortcutState } from '@shared/types'
+import { localDay } from '@shared/days'
+import type {
+  CreatePlanInput,
+  CreatePlanResult,
+  CreateSaveResult,
+  Save,
+  ShortcutState,
+  TodayView
+} from '@shared/types'
+import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
@@ -12,9 +21,11 @@ import type { MainWindow } from './windows/mainWindow'
 import type { SaveWindow } from './windows/saveWindow'
 
 const MAX_QUERY = 500
+const MAX_PLAN_SAVES = 500
 
 interface IpcDeps {
   saves: SavesRepo
+  plans: PlansRepo
   search(query: string): string[]
   mediaRoot: string
   queue: JobQueue
@@ -27,6 +38,7 @@ interface IpcDeps {
 
 export function registerIpc({
   saves,
+  plans,
   search,
   mediaRoot,
   queue,
@@ -100,6 +112,33 @@ export function registerIpc({
   })
   ipcMain.on(CHANNELS.saveWindowClose, () => saveWindow.hide())
   ipcMain.on(CHANNELS.saveWindowShown, () => onSaveWindowShown())
+
+  ipcMain.handle(CHANNELS.plansToday, (): TodayView => plans.today(localDay(new Date())))
+
+  ipcMain.handle(
+    CHANNELS.plansCreate,
+    (_event, input: Partial<CreatePlanInput> | undefined): CreatePlanResult => {
+      const saveIds = input?.saveIds
+      if (!Array.isArray(saveIds) || saveIds.length > MAX_PLAN_SAVES) {
+        return { ok: false, error: 'invalid' }
+      }
+      const minutes = input?.dailyMinutes
+      const result = plans.create({
+        name: String(input?.name ?? ''),
+        startDay: String(input?.startDay ?? ''),
+        endDay: String(input?.endDay ?? ''),
+        dailyMinutes: minutes === null || minutes === undefined ? null : Number(minutes),
+        saveIds: saveIds.map(String)
+      })
+      if (result.ok) mainWindow.send(CHANNELS.savesChanged, undefined)
+      return result
+    }
+  )
+
+  ipcMain.handle(CHANNELS.plansSetDone, (_event, itemId: string, done: boolean): void => {
+    plans.setDone(String(itemId), done === true)
+    mainWindow.send(CHANNELS.savesChanged, undefined)
+  })
 
   ipcMain.handle(CHANNELS.shortcutGet, (): ShortcutState => shortcuts.get())
   ipcMain.handle(CHANNELS.shortcutSet, (_event, accelerator: string): ShortcutState =>
