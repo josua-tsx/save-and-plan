@@ -21,6 +21,7 @@ function save(id: string, overrides: Partial<Save> = {}): Save {
     tags: [],
     status: 'ready',
     done: false,
+    planned: false,
     createdAt: '2026-11-15T00:00:00.000Z',
     updatedAt: '2026-11-15T00:00:00.000Z',
     ...overrides

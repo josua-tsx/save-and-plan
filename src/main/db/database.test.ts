@@ -96,3 +96,23 @@ test('changing a column search ignores leaves the index alone', () => {
   expect(match('sinigang')).toHaveLength(1)
   expect(match('adobo')).toHaveLength(0)
 })
+
+test('migration 6 adds plans', () => {
+  const db = openDatabase(tempFile())
+  db.prepare(
+    `INSERT INTO saves (id, kind, platform, note, status, created_at, updated_at)
+     VALUES ('s', 'link', 'other', '', 'ready', 'x', 'x')`
+  ).run()
+  db.prepare(
+    `INSERT INTO plans (id, name, start_day, end_day, created_at, updated_at)
+     VALUES ('p', 'Week', '2026-11-15', '2026-11-21', 'x', 'x')`
+  ).run()
+  db.prepare(
+    `INSERT INTO plan_items (id, plan_id, save_id, day, position) VALUES ('i', 'p', 's', '2026-11-15', 0)`
+  ).run()
+  db.prepare("DELETE FROM saves WHERE id = 's'").run()
+  expect(db.prepare('SELECT count(*) AS n FROM plan_items').get()).toEqual({ n: 0 })
+  expect(db.prepare("SELECT reminder_time FROM plans WHERE id = 'p'").get()).toEqual({
+    reminder_time: '09:00'
+  })
+})
