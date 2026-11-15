@@ -152,16 +152,18 @@ What this decides:
 - Transcripts are not fetched in Phase 2. The only working method relies on YouTube's private player API, which breaks often. Revisit in Phase 3, where summaries use them.
 - Instagram saves end as partial, and the app strongly suggests a screenshot for them. Facebook saves usually fill in, so no suggestion.
 
+  Changed during the build, on the owner's request for one-click Instagram saves: Instagram answers Facebook's crawler (`facebookexternalhit/1.1`) with the post's picture, caption, and author, but only for `/reel/<code>/` and `/p/<code>/` links. The app rewrites every Instagram post link to that form. Web pages whose fetch finds no picture, such as bot-checked Dribbble pages or sites with no preview image, are loaded in a hidden browser window for their tags or a page screenshot.
+
 **Work:**
 
-- [ ] Add the `jobs` table and a background queue that runs steps in order, retries with increasing delays, and survives restarts (FR-6, FR-11).
+- [x] Add the `jobs` table and a background queue that runs steps in order, retries with increasing delays, and survives restarts (FR-6, FR-11).
 - [x] Detect every platform in FR-7 from the link, replacing the Phase 1 guess (FR-7). Done in Phase 1.
-- [ ] Generic extractor: read a page's preview tags for title, description, image, and author (FR-8).
-- [ ] YouTube extractor: title, channel, thumbnail, and length through oEmbed and the watch page (FR-9). Transcripts move to Phase 3 (see the gate A result).
-- [ ] Save thumbnails to the app's data folder.
-- [ ] Show a processing state, then ready or partial, with a retry action for partial saves.
-- [ ] Screenshot saving: drag onto the main window or paste into the save window, with an optional link and note (FR-4).
-- [ ] Show thumbnail, title, and author in the list.
+- [x] Generic extractor: read a page's preview tags for title, description, image, and author (FR-8).
+- [x] YouTube extractor: title, channel, thumbnail, and length through oEmbed and the watch page (FR-9). Transcripts move to Phase 3 (see the gate A result).
+- [x] Save thumbnails to the app's data folder.
+- [x] Show a processing state, then ready or partial, with a retry action for partial saves.
+- [x] Screenshot saving: drag onto the main window or paste into the save window, with an optional link and note (FR-4).
+- [x] Show thumbnail, title, and author in the list.
 
 **Acceptance checks:**
 
@@ -169,6 +171,8 @@ What this decides:
 - A link that returns nothing useful ends as partial and keeps your link and note.
 - Quitting the app during processing and reopening it finishes the processing.
 - A dragged-in screenshot appears in the list with its image.
+
+**Phase 2 result, 2026-11-15: accepted by the owner.** Checked in the running app: YouTube fills in title, channel, thumbnail, and length within seconds, Instagram reels get picture, caption, and author, web pages get a picture from their tags or a page screenshot, and Retry reruns a partial save. Not run by hand: quitting during processing with Wi-Fi off, dragging in a screenshot, and the network-traffic check. Automated tests cover the restart and screenshot paths.
 
 ### Phase 3: understand saves with AI
 
