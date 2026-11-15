@@ -1,6 +1,6 @@
 import type { Platform, Save } from '@shared/types'
 
-export type StatusFilter = 'any' | 'not_done' | 'done'
+export type StatusFilter = 'any' | 'not_done' | 'done' | 'planned' | 'not_planned'
 
 export interface LibraryFilter {
   query: string
@@ -15,8 +15,23 @@ export function filterSaves(saves: Save[], filter: LibraryFilter, ranked: string
   return ordered.filter(
     (save) =>
       (filter.platform === null || save.platform === filter.platform) &&
-      (filter.status === 'any' || save.done === (filter.status === 'done'))
+      matchesStatus(save, filter.status)
   )
+}
+
+function matchesStatus(save: Save, status: StatusFilter): boolean {
+  switch (status) {
+    case 'any':
+      return true
+    case 'not_done':
+      return !save.done
+    case 'done':
+      return save.done
+    case 'planned':
+      return save.planned
+    case 'not_planned':
+      return !save.planned
+  }
 }
 
 export function emptyMessage(filter: LibraryFilter, total: number, shortcut: string): string {

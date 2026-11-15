@@ -6,8 +6,11 @@ import { formatAccelerator } from './lib/accelerator'
 import { PLATFORM_LABELS, groupBySource, mediaUrl, photoOf } from './lib/format'
 import { singleImage } from './lib/images'
 import { emptyMessage, filterSaves, type LibraryFilter, type StatusFilter } from './lib/library'
+import { cardClick, toggle } from './lib/selection'
+import { itemMinutes } from '@shared/spread'
 import { LibraryToolbar, SearchField } from './LibraryToolbar'
 import { SaveCard } from './SaveCard'
+import { SelectionBar } from './SelectionBar'
 import { ShortcutBanner } from './ShortcutBanner'
 import './library.css'
 
@@ -26,6 +29,7 @@ export function MainView(): React.JSX.Element {
   const [notice, setNotice] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('any')
+  const [selected, setSelected] = useState<string[]>([])
   const [ranked, setRanked] = useState<{ query: string; ids: string[] } | null>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
 
@@ -97,6 +101,16 @@ export function MainView(): React.JSX.Element {
     }
   }, [])
 
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent): void {
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      if (event.key === 'Escape') setSelected([])
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   // Reruns when the list changes, so a save whose text just arrived can match.
   useEffect(() => {
     if (!query.trim()) return
@@ -126,6 +140,9 @@ export function MainView(): React.JSX.Element {
   const searching = query.trim() !== ''
   const pending = searching && ranked?.query !== query
   const shown = filterSaves(saves ?? [], filter, searching ? (ranked?.ids ?? []) : null)
+
+  const picked = selected.flatMap((id) => saves?.find((save) => save.id === id) ?? [])
+  const pickedLength = picked.map((save) => itemMinutes(save.durationSeconds))
 
   function changeQuery(next: string): void {
     setQuery(next)
@@ -245,12 +262,20 @@ export function MainView(): React.JSX.Element {
               {emptyMessage(filter, saves.length, formatAccelerator(accelerator))}
             </p>
           ) : (
-            <div className="grid library-grid">
+            <div className={selected.length ? 'grid library-grid selecting' : 'grid library-grid'}>
               {shown.map((save) => (
                 <SaveCard
                   key={save.id}
                   save={save}
                   highlighted={save.id === highlightId}
+                  selected={selected.includes(save.id)}
+                  onToggleSelect={() => setSelected((current) => toggle(current, save.id))}
+                  onCardClick={(metaKey) => {
+                    const result = cardClick(selected, save.id, metaKey)
+                    if ('open' in result) {
+                      if (save.url) void window.api.saves.openOriginal(save.id)
+                    } else setSelected(result.selected)
+                  }}
                   cardRef={(element) => {
                     if (element) cards.current.set(save.id, element)
                     else cards.current.delete(save.id)
@@ -259,6 +284,16 @@ export function MainView(): React.JSX.Element {
               ))}
             </div>
           ))}
+
+        {view.kind === 'library' && (
+          <SelectionBar
+            count={picked.length}
+            minutes={pickedLength.reduce((sum, item) => sum + item.minutes, 0)}
+            guessed={pickedLength.some((item) => item.guessed)}
+            onDeselect={() => setSelected([])}
+            onPlan={() => undefined}
+          />
+        )}
       </main>
     </div>
   )

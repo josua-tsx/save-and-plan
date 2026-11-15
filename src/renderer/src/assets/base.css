@@ -20,6 +20,7 @@
   --badge: rgba(0, 0, 0, 0.66);
   --frost-window: rgba(246, 246, 246, 0.8);
   --frost-folder: rgba(246, 246, 248, 0.6);
+  --frost-bar: rgba(255, 255, 255, 0.86);
 
   --r-xs: 4px;
   --r-sm: 6px;
@@ -56,6 +57,7 @@
     --fill: rgba(255, 255, 255, 0.08);
     --frost-window: rgba(40, 40, 42, 0.8);
     --frost-folder: rgba(44, 44, 46, 0.86);
+    --frost-bar: rgba(44, 44, 46, 0.86);
   }
 }
 

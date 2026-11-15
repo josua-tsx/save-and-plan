@@ -609,3 +609,88 @@ img.sidebar-thumb {
   background: var(--control);
   font-size: 13px;
 }
+
+/* Selection */
+
+.card-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow-control);
+  opacity: 0;
+}
+
+.card:hover .card-check,
+.card-check:focus-visible,
+.selecting .card-check {
+  opacity: 1;
+}
+
+.card-check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The selected disc is drawn by .card-selected .card-photo::before. */
+.card-check[aria-pressed='true'] {
+  opacity: 0;
+}
+
+.library-grid.selecting {
+  padding-bottom: 60px;
+}
+
+.selection-bar {
+  position: fixed;
+  bottom: 16px;
+  left: calc(232px + (100vw - 232px) / 2);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 6px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--frost-bar);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--shadow-float);
+  transform: translateX(-50%);
+  animation: fade-in 150ms ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.selection-count {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.selection-minutes {
+  margin-right: 6px;
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.selection-button {
+  height: 32px;
+  padding: 0 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-bar {
+    backdrop-filter: none;
+    animation: none;
+  }
+}

@@ -56,6 +56,14 @@ describe('filterSaves', () => {
   })
 })
 
+describe('planned filters', () => {
+  it('planned and not planned filters', () => {
+    const saves = [save('a', { planned: true }), save('b'), save('c', { planned: true })]
+    expect(ids(filterSaves(saves, { ...ANY, status: 'planned' }, null))).toEqual(['a', 'c'])
+    expect(ids(filterSaves(saves, { ...ANY, status: 'not_planned' }, null))).toEqual(['b'])
+  })
+})
+
 describe('emptyMessage', () => {
   it('no matches reads differently from an empty library', () => {
     expect(emptyMessage(ANY, 0, '⌃⌥S')).toBe('No saves yet. Copy a link and press ⌃⌥S.')
