@@ -13,6 +13,10 @@ export interface Save {
   durationSeconds: number | null
   thumbnailPath: string | null
   screenshotPath: string | null
+  extractedText: string | null
+  imageDescription: string | null
+  summary: string | null
+  tags: string[]
   status: 'processing' | 'ready' | 'partial'
   done: boolean
   createdAt: string
