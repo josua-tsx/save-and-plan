@@ -73,6 +73,11 @@ export interface PlanDays {
   days: PlanDay[]
 }
 
+export interface Placement {
+  itemId: string
+  day: string
+}
+
 export interface CreatePlanInput {
   name: string
   startDay: string
