@@ -29,7 +29,13 @@ const api: Api = {
   plans: {
     today: () => ipcRenderer.invoke(CHANNELS.plansToday),
     create: (input) => ipcRenderer.invoke(CHANNELS.plansCreate, input),
-    setDone: (itemId, done) => ipcRenderer.invoke(CHANNELS.plansSetDone, itemId, done)
+    setDone: (itemId, done) => ipcRenderer.invoke(CHANNELS.plansSetDone, itemId, done),
+    get: (planId) => ipcRenderer.invoke(CHANNELS.plansGet, planId),
+    move: (itemId, day, index) => ipcRenderer.invoke(CHANNELS.plansMove, itemId, day, index),
+    add: (planId, saveId, day, index) =>
+      ipcRenderer.invoke(CHANNELS.plansAdd, planId, saveId, day, index),
+    remove: (itemId) => ipcRenderer.invoke(CHANNELS.plansRemove, itemId),
+    itemMenu: (itemId) => ipcRenderer.invoke(CHANNELS.plansItemMenu, itemId)
   },
   shortcut: {
     get: () => ipcRenderer.invoke(CHANNELS.shortcutGet),

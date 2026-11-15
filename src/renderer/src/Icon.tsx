@@ -7,6 +7,8 @@ const PATHS = {
   playRectangle: 'M2 4h12v8H2zM7 6.3v3.4L9.8 8z',
   checkmarkCircle: 'M8 14.5A6.5 6.5 0 1 0 8 1.5a6.5 6.5 0 0 0 0 13zM5.3 8.2 7.2 10l3.5-3.8',
   calendar: 'M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v3M10.5 2v3',
+  chevronLeft: 'M10 3 5 8l5 5',
+  chevronRight: 'M6 3l5 5-5 5',
   magnifyingglass: 'M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10zM10.6 10.6 14 14'
 }
 

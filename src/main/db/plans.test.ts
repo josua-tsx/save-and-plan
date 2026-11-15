@@ -214,3 +214,172 @@ describe('roll-forward and done', () => {
     expect(view.plans[0]).toMatchObject({ dayNumber: 6, dayCount: 6 })
   })
 })
+
+describe('week editing', () => {
+  const TODAY = '2026-11-15'
+  const order = (planId: string, day: string): string[] =>
+    items(planId)
+      .filter((r) => r.day === day)
+      .map((r) => r.save_id)
+  const itemOf = (saveId: string): string =>
+    (db.prepare('SELECT id FROM plan_items WHERE save_id = ?').get(saveId) as { id: string }).id
+  const positions = (planId: string, day: string): number[] =>
+    items(planId)
+      .filter((r) => r.day === day)
+      .map((r) => r.position)
+
+  it('get lists every day of the plan', () => {
+    const ids = addSaves(3)
+    const id = plan(ids)
+    const week = plans.get(id, TODAY)!
+    expect(week.plan.id).toBe(id)
+    expect(week.days.map((d) => d.day)).toEqual([
+      '2026-11-15',
+      '2026-11-16',
+      '2026-11-17',
+      '2026-11-18',
+      '2026-11-19',
+      '2026-11-20',
+      '2026-11-21'
+    ])
+    expect(week.days.map((d) => d.items.map((i) => i.save.id))).toEqual([
+      [ids[0]],
+      [],
+      [ids[1]],
+      [],
+      [ids[2]],
+      [],
+      []
+    ])
+    expect(plans.get('nope', TODAY)).toBeNull()
+  })
+
+  it('get reaches today and the last item', () => {
+    const [a] = addSaves(1)
+    clock = new Date(2026, 10, 10, 9)
+    const id = plan([a], { startDay: '2026-11-10', endDay: '2026-11-12' })
+    clock = new Date(2026, 10, 15, 9)
+    const week = plans.get(id, TODAY)!
+    expect(week.days.at(-1)?.day).toBe(TODAY)
+    expect(week.days.at(-1)?.items.map((i) => i.save.id)).toEqual([a])
+    expect(week.days).toHaveLength(6)
+  })
+
+  it('move reorders within a day', () => {
+    const [a, b, c] = addSaves(3)
+    const id = plan([a, b, c], { endDay: TODAY })
+    expect(plans.move(itemOf(c), TODAY, 0, TODAY)).toBe(true)
+    expect(order(id, TODAY)).toEqual([c, a, b])
+    expect(positions(id, TODAY)).toEqual([0, 1, 2])
+  })
+
+  it('move between days renumbers both', () => {
+    const [a, b, c, d] = addSaves(4)
+    const id = plan([a, b, c, d], { endDay: '2026-11-16' })
+    expect(order(id, TODAY)).toEqual([a, b])
+    expect(plans.move(itemOf(a), '2026-11-16', 1, TODAY)).toBe(true)
+    expect(order(id, TODAY)).toEqual([b])
+    expect(positions(id, TODAY)).toEqual([0])
+    expect(order(id, '2026-11-16')).toEqual([c, a, d])
+    expect(positions(id, '2026-11-16')).toEqual([0, 1, 2])
+  })
+
+  it('move to its own spot changes nothing', () => {
+    const [a, b, c] = addSaves(3)
+    const id = plan([a, b, c], { endDay: TODAY })
+    const before = items(id)
+    expect(plans.move(itemOf(b), TODAY, 1, TODAY)).toBe(true)
+    expect(items(id)).toEqual(before)
+    expect(plans.move(itemOf(c), TODAY, 99, TODAY)).toBe(true)
+    expect(items(id)).toEqual(before)
+  })
+
+  it('move and add refuse past days', () => {
+    const [a, shelf] = addSaves(2)
+    clock = new Date(2026, 10, 14, 9)
+    const id = plan([a], { startDay: '2026-11-14', endDay: '2026-11-20' })
+    clock = new Date(2026, 10, 15, 9)
+    plans.get(id, TODAY)
+    const before = items(id)
+    for (const day of ['2026-11-14', '2026-11-13', '2026-01-13', '2026-02-30', 'soon']) {
+      expect(plans.move(itemOf(a), day, 0, TODAY)).toBe(false)
+      expect(plans.add(id, shelf, day, 0, TODAY)).toBe(false)
+    }
+    expect(plans.move(itemOf(a), '2027-01-13', 0, TODAY)).toBe(false)
+    expect(plans.move(itemOf(a), '2027-01-12', 0, TODAY)).toBe(true)
+    plans.move(itemOf(a), TODAY, 0, TODAY)
+    expect(items(id)).toEqual(before)
+    expect(plans.move('nope', TODAY, 0, TODAY)).toBe(false)
+  })
+
+  it('a plan rolled past 60 days still moves within today', () => {
+    const [a, b] = addSaves(2)
+    clock = new Date(2026, 8, 1, 9)
+    const id = plan([a, b], { startDay: '2026-09-01', endDay: '2026-09-01' })
+    clock = new Date(2026, 10, 15, 9)
+    plans.get(id, TODAY)
+    expect(plans.move(itemOf(b), TODAY, 0, TODAY)).toBe(true)
+    expect(order(id, TODAY)).toEqual([b, a])
+    expect(plans.move(itemOf(a), '2026-11-16', 0, TODAY)).toBe(false)
+  })
+
+  it('move past the end moves the end day', () => {
+    const [a] = addSaves(1)
+    const id = plan([a])
+    expect(plans.move(itemOf(a), '2026-11-23', 0, TODAY)).toBe(true)
+    expect(plans.get(id, TODAY)!.plan.endDay).toBe('2026-11-23')
+  })
+
+  it('move refuses done items', () => {
+    const [a] = addSaves(1)
+    const id = plan([a])
+    plans.setDone(itemOf(a), true)
+    const before = items(id)
+    expect(plans.move(itemOf(a), '2026-11-16', 0, TODAY)).toBe(false)
+    expect(items(id)).toEqual(before)
+  })
+
+  it('add puts a shelf save at the spot', () => {
+    const [a, b, s] = addSaves(3)
+    const id = plan([a, b], { endDay: TODAY })
+    expect(saves.get(s)?.planned).toBe(false)
+    expect(plans.add(id, s, TODAY, 1, TODAY)).toBe(true)
+    expect(order(id, TODAY)).toEqual([a, s, b])
+    expect(positions(id, TODAY)).toEqual([0, 1, 2])
+    expect(saves.get(s)?.planned).toBe(true)
+  })
+
+  it('add refuses a save already in the plan or unknown', () => {
+    const [a] = addSaves(1)
+    const id = plan([a])
+    expect(plans.add(id, a, '2026-11-16', 0, TODAY)).toBe(false)
+    expect(plans.add(id, 'zzz', TODAY, 0, TODAY)).toBe(false)
+    expect(plans.add('nope', a, TODAY, 0, TODAY)).toBe(false)
+    expect(items(id)).toHaveLength(1)
+  })
+
+  it('planOf names the item plan', () => {
+    const [a] = addSaves(1)
+    const id = plan([a])
+    expect(plans.planOf(itemOf(a))).toBe(id)
+    expect(plans.planOf('nope')).toBeNull()
+  })
+
+  it('remove takes the item out', () => {
+    const [a, b, c] = addSaves(3)
+    const id = plan([a, b, c], { endDay: TODAY })
+    plan([c], { name: 'Other' })
+    expect(plans.remove(itemOf(a))).toBe(true)
+    expect(order(id, TODAY)).toEqual([b, c])
+    expect(positions(id, TODAY)).toEqual([0, 1])
+    expect(saves.get(a)?.planned).toBe(false)
+    const cItem = (
+      db.prepare('SELECT id FROM plan_items WHERE save_id = ? AND plan_id = ?').get(c, id) as {
+        id: string
+      }
+    ).id
+    plans.remove(cItem)
+    expect(saves.get(c)?.planned).toBe(true)
+    expect(plans.remove('nope')).toBe(false)
+  })
+})

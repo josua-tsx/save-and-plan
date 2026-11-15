@@ -238,7 +238,7 @@ What this decides:
 - [x] ~~Add today's plan strip above the library~~ Replaced by the design doc's 2026-11-15 layout: a Today screen, a Today bar along the bottom of Home, and "Plan these" when no plan is running.
 - [x] Select saves in the library and create a plan with a name, start date, and end date (FR-17).
 - [x] Spread by count, or by time when a daily minutes budget is set, using 15 minutes for unknown lengths (FR-18).
-- [ ] Week view with drag between days and reordering within a day (FR-19).
+- [x] Week view with drag between days and reordering within a day (FR-19). Built in Phase 5b, with a "Not planned yet" shelf to drag saves in and out of a plan, and a card menu with "Move to" and "Remove from plan".
 - [x] Mark items done. Roll unfinished past items forward (FR-21).
 - [x] Allow a save in several plans (FR-22).
 - [x] Remove deleted saves from plans (FR-27). The database drops a deleted save's plan items. The app has no delete button yet.
@@ -253,6 +253,8 @@ What this decides:
 - Opening the main window during a plan shows today's items above the library. With no plan running, it shows the "Plan these" button.
 
 **Phase 5a result, 2026-11-15:** checked in the running app on real saves. Four saves picked with the check circle and plain clicks showed "4 selected · about 25 min". Spread evenly over 7 days, the preview put one on each of four separate days. With 45 minutes a day, all 25 minutes went on the first day. Creating the plan opened Today with a budget bar, and checking Rick Astley moved it to "4 of 45 min" and the sidebar to "3 left". An item moved to yesterday in the database came back at the end of today, tagged "from Sat". Home's bar read "Nothing planned" with "Plan these" before the plan, and "Today · 0 of 4 done · 45 min left" during it. The test plan was deleted afterward. The 7-recipes and 6-videos checks are covered by unit tests rather than by hand. The week view, dragging and the restart check wait for Phase 5b.
+
+**Phase 5b result, 2026-11-15:** checked in the running app. A plan row in the sidebar opens its week, with day headers like "about 18 / 45" and today's date in the accent color. The owner dragged cards between days, reordered within a day, dragged saves in from the shelf and back, moved a card with the keyboard, and used "Remove from plan". The moves were still there after quitting and starting the app again. "Move to" in the card's native menu moved a card to Monday. The test plan was deleted afterward.
 
 ### Phase 6: daily reminders
 

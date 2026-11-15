@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekdayShort } from '@shared/days'
 import { itemMinutes, spreadByCount, spreadByTime } from '@shared/spread'
-import type { Save, TodayPlan } from '@shared/types'
+import type { PlanDay, Save, TodayPlan } from '@shared/types'
 import { displayUrl } from './format'
 
 export interface PreviewDay {
@@ -87,4 +87,15 @@ export function rolledTag(day: string | null): string | null {
 export function overflowNote(days: number): string | null {
   if (days <= 0) return null
   return `Runs ${days} ${days === 1 ? 'day' : 'days'} past your end date`
+}
+
+/** "15 / 45" with a budget, "30 min" without, and "about" when any length is a guess. */
+export function dayTotalLabel(day: PlanDay, budget: number | null): string {
+  const minutes = day.items.reduce((sum, item) => sum + item.minutes, 0)
+  const about = day.items.some((item) => item.guessed) ? 'about ' : ''
+  return budget === null ? `${about}${minutes} min` : `${about}${minutes} / ${budget}`
+}
+
+export function weekLabel(week: number, count: number): string {
+  return `Week ${week + 1} of ${count}`
 }

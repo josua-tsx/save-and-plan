@@ -1,10 +1,11 @@
-import { ipcMain, shell } from 'electron'
+import { BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
 import { localDay } from '@shared/days'
 import type {
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
+  PlanDays,
   Save,
   ShortcutState,
   TodayView
@@ -15,6 +16,7 @@ import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
+import { menuTemplate } from './planMenu'
 import { saveScreenshot } from './screenshots'
 import type { ShortcutManager } from './shortcut'
 import type { MainWindow } from './windows/mainWindow'
@@ -138,6 +140,48 @@ export function registerIpc({
   ipcMain.handle(CHANNELS.plansSetDone, (_event, itemId: string, done: boolean): void => {
     plans.setDone(String(itemId), done === true)
     mainWindow.send(CHANNELS.savesChanged, undefined)
+  })
+
+  const today = (): string => localDay(new Date())
+  const changed = (ok: boolean): boolean => {
+    if (ok) mainWindow.send(CHANNELS.savesChanged, undefined)
+    return ok
+  }
+
+  ipcMain.handle(CHANNELS.plansGet, (_event, planId: string): PlanDays | null =>
+    plans.get(String(planId), today())
+  )
+  ipcMain.handle(
+    CHANNELS.plansMove,
+    (_event, itemId: string, day: string, index: unknown): boolean =>
+      Number.isInteger(index) &&
+      changed(plans.move(String(itemId), String(day), index as number, today()))
+  )
+  ipcMain.handle(
+    CHANNELS.plansAdd,
+    (_event, planId: string, saveId: string, day: string, index: unknown): boolean =>
+      Number.isInteger(index) &&
+      changed(plans.add(String(planId), String(saveId), String(day), index as number, today()))
+  )
+  ipcMain.handle(CHANNELS.plansRemove, (_event, itemId: string): boolean =>
+    changed(plans.remove(String(itemId)))
+  )
+  ipcMain.handle(CHANNELS.plansItemMenu, (event, itemId: string): Promise<void> => {
+    const id = String(itemId)
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const planId = plans.planOf(id)
+    const days = planId ? plans.get(planId, today()) : null
+    if (!window || !days) return Promise.resolve()
+    const template = menuTemplate(days, id, today(), {
+      move: (day) => {
+        const length = days.days.find((entry) => entry.day === day)?.items.length ?? 0
+        changed(plans.move(id, day, length, today()))
+      },
+      remove: () => changed(plans.remove(id))
+    })
+    return new Promise((resolve) =>
+      Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
+    )
   })
 
   ipcMain.handle(CHANNELS.shortcutGet, (): ShortcutState => shortcuts.get())

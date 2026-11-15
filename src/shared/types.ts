@@ -60,6 +60,17 @@ export interface TodayView {
   running: { plan: Plan; left: number }[]
 }
 
+export interface PlanDay {
+  day: string
+  items: TodayItem[]
+}
+
+/** Every day from the start through the latest of the end day, the last item's day, and today. */
+export interface PlanDays {
+  plan: Plan
+  days: PlanDay[]
+}
+
 export interface CreatePlanInput {
   name: string
   startDay: string
