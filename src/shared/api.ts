@@ -1,4 +1,12 @@
-import type { CreateSaveResult, Platform, Save, ShortcutState } from './types'
+import type {
+  CreatePlanInput,
+  CreatePlanResult,
+  CreateSaveResult,
+  Platform,
+  Save,
+  ShortcutState,
+  TodayView
+} from './types'
 
 /** Everything a window can ask the main process to do. Exposed as `window.api`. */
 export interface Api {
@@ -33,6 +41,13 @@ export interface Api {
     close(): void
     shown(): void
   }
+  /** Writes here also fire `saves.onChanged`, since they change a save's done and planned flags. */
+  plans: {
+    /** Today's items by plan, after moving unchecked items from past days to today. */
+    today(): Promise<TodayView>
+    create(input: CreatePlanInput): Promise<CreatePlanResult>
+    setDone(itemId: string, done: boolean): Promise<void>
+  }
   shortcut: {
     get(): Promise<ShortcutState>
     set(accelerator: string): Promise<ShortcutState>
@@ -42,6 +57,9 @@ export interface Api {
 export const CHANNELS = {
   savesList: 'saves:list',
   savesSearch: 'saves:search',
+  plansToday: 'plans:today',
+  plansCreate: 'plans:create',
+  plansSetDone: 'plans:setDone',
   savesCreateLink: 'saves:createLink',
   savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',

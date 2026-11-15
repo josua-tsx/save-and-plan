@@ -6,6 +6,7 @@ import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
 import { createUnderstandStep } from './ai/understand'
 import { openDatabase } from './db/database'
+import { createPlansRepo } from './db/plans'
 import { createSavesRepo } from './db/saves'
 import { createSettingsStore } from './db/settings'
 import { createHighlightSlot } from './highlight'
@@ -91,6 +92,7 @@ if (!app.requestSingleInstanceLock()) {
     const keyword = createKeywordSearch(db)
     registerIpc({
       saves,
+      plans: createPlansRepo(db, saves),
       search: (query) => keyword.search(query),
       mediaRoot,
       queue,
