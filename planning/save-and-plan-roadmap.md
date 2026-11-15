@@ -209,12 +209,12 @@ What this decides:
 
 **Work:**
 
-- [ ] Build each save's search text from note, title, caption, summary, tags, extracted text, and image description.
+- [x] Build each save's search text from note, title, caption, summary, tags, extracted text, and image description.
 - [ ] Store a Gemini embedding per save, and re-embed when the note changes (FR-13).
-- [ ] Add the FTS5 keyword index.
+- [x] Add the FTS5 keyword index.
 - [ ] Search: embed the query, compare against all saves, merge with keyword results, boost exact keyword hits (FR-14).
 - [ ] Fall back to keyword-only search when offline (FR-15).
-- [ ] Filters for platform, done or not done, and planned or not planned (FR-16).
+- [ ] Filters for platform, done or not done, and planned or not planned (FR-16). Platform and done are built. Planned waits for Phase 5.
 - [ ] Unit tests for result merging.
 
 **Acceptance checks:**
@@ -223,6 +223,8 @@ What this decides:
 - Typing an exact tool name from a note returns that save first.
 - With Wi-Fi off, search still returns keyword matches.
 - Results appear within 500 ms after the query embedding returns.
+
+**Keyword search result, 2026-11-15:** checked in the running app on 14 real saves. Typing "rick" on Home and pressing Enter opens All saves with Rick Astley's video as the only result. "semis", a word found only in a screenshot's image text, finds that save. Keyword search over 5,000 saves takes under 100 ms in the tests. Not run by hand: the Done filter with a query and Escape clearing the field. The test tool couldn't send keys or pick a menu item in the app, and unit tests cover both. Embeddings, merged search and the offline fallback wait on gate B.
 
 ### Phase 5: plan saves across days
 
