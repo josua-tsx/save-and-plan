@@ -293,6 +293,8 @@ What this decides:
 
 **Decision gate D, Apple model arranging test:** give Apple's model 7 sample recipes with notes and the instruction "easy meals on weekdays, the long one on Sunday," with a schema requiring a day for each item. Run it 5 times. **Pass:** at least 4 of 5 answers include every item exactly once and follow the instruction. If it fails, record the result and decide between Gemini for this feature or dropping it from the first version.
 
+**Gate D result, 2026-11-15:** fail. `scripts/gate-d.mjs` sends the 7 recipes through `fm serve` with a schema that has one required field per recipe, each limited to the plan's 7 dates, so every answer holds each item exactly once on a real day. The roadmap's example passed 5 of 5, but all five answers were the same and followed the listed order. With the recipes shuffled on each run, it passed 0 of 5, because the model gives days in the schema's field order and ignores the recipes. With the fields shuffled to match the list, it passed 2 of 5. Asking for "easy" or "long" before each day passed 1 of 5. Answers took 2 to 5 s. The choice between Gemini and dropping the feature is open.
+
 **Work:**
 
 - [ ] "Arrange with AI" button and instruction field on the plan.
