@@ -128,7 +128,7 @@ test('migration 7 adds reminded_day', () => {
   })
 })
 
-test('migration 8 adds embedded_hash and reruns every save', () => {
+test('migration 8 adds embedded_hash and leaves saves alone', () => {
   const file = tempFile()
   const v7 = new Database(file)
   for (const migration of MIGRATIONS.slice(0, 7)) v7.exec(migration)
@@ -140,7 +140,7 @@ test('migration 8 adds embedded_hash and reruns every save', () => {
   v7.close()
   const db = openDatabase(file)
   expect(db.prepare('SELECT status, embedded_hash FROM saves').get()).toEqual({
-    status: 'processing',
+    status: 'ready',
     embedded_hash: null
   })
 })

@@ -16,6 +16,8 @@ const PROTECTED_KEYWORD_HITS = 3
 const MIN_SIMILARITY = 0.6
 // A search waits on this, so it gives up long before the queue's 30 s.
 const QUERY_TIMEOUT_MS = 3000
+// The library reruns its query on every save change, so a failure must not mean a request each time.
+const COOLDOWN_MS = 30_000
 
 function norm(vector: Float32Array): number {
   let sum = 0
@@ -81,8 +83,10 @@ export function createSearch(deps: {
   keys: KeyStore
   fetch: Fetcher
   onTiming?: (rankMs: number) => void
+  now?: () => number
 }): { search(query: string): Promise<string[]> } {
-  const { keyword, saves, keys, fetch, onTiming } = deps
+  const { keyword, saves, keys, fetch, onTiming, now = Date.now } = deps
+  let pausedUntil = 0
   // The library reruns its query whenever a save changes, so the last vector is kept.
   let last: { text: string; vector: Float32Array } | null = null
   return {
@@ -93,6 +97,7 @@ export function createSearch(deps: {
       const stored = saves.embeddings()
       if (stored.length === 0) return keywordIds
       const text = formatQuery(query.trim())
+      if (last?.text !== text && now() < pausedUntil) return keywordIds
       let vector: Float32Array
       try {
         vector =
@@ -109,6 +114,7 @@ export function createSearch(deps: {
       } catch (error) {
         // FR-15: offline, slow or refused, search still answers with keywords.
         if (error instanceof GeminiKeyRejected) keys.markRejected()
+        pausedUntil = now() + COOLDOWN_MS
         return keywordIds
       }
       const started = performance.now()

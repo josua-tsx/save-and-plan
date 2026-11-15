@@ -17,10 +17,12 @@ export interface SaveFields {
   tags?: string[]
 }
 
-export type CreateScreenshotResult = CreateSaveResult & { attached?: boolean }
+/** `noteAdded`: a duplicate whose empty note was just filled. */
+export type CreateLinkResult = CreateSaveResult & { noteAdded?: boolean }
+export type CreateScreenshotResult = CreateLinkResult & { attached?: boolean }
 
 export interface SavesRepo {
-  createLink(input: { url: string; note: string }): CreateSaveResult
+  createLink(input: { url: string; note: string }): CreateLinkResult
   createScreenshot(input: {
     url: string
     note: string
@@ -32,6 +34,10 @@ export interface SavesRepo {
   /** The hash of the text the stored embedding was made from, or null. */
   embeddingHash(id: string): string | null
   embeddings(): { id: string; vector: Float32Array }[]
+  /** Saves done processing that have no embedding. */
+  withoutEmbedding(): string[]
+  /** Saves done processing that have an image but no description of it. */
+  withoutDescription(): string[]
   list(): Save[]
   get(id: string): Save | null
 }
@@ -142,6 +148,13 @@ export function createSavesRepo(
   const hashOf = db.prepare<[string], { embedded_hash: string | null }>(
     'SELECT embedded_hash FROM saves WHERE id = ?'
   )
+  const noEmbedding = db.prepare<[], { id: string }>(
+    "SELECT id FROM saves WHERE embedding IS NULL AND status <> 'processing'"
+  )
+  const noDescription = db.prepare<[], { id: string }>(
+    `SELECT id FROM saves WHERE image_description IS NULL AND status <> 'processing'
+       AND coalesce(screenshot_path, thumbnail_path) IS NOT NULL`
+  )
   const allEmbeddings = db.prepare<[], { id: string; embedding: Buffer }>(
     'SELECT id, embedding FROM saves WHERE embedding IS NOT NULL'
   )
@@ -152,10 +165,16 @@ export function createSavesRepo(
   }
 
   /** Finds the save for `link`, filling its note when that is empty. */
-  function existing(link: ParsedLink, note: string, at: string): SaveRow | undefined {
+  function existing(
+    link: ParsedLink,
+    note: string,
+    at: string
+  ): { row: SaveRow; noteAdded: boolean } | undefined {
     const row = byNormalizedUrl.get(link.normalizedUrl)
-    if (row && !row.note && note) setNote.run(note, at, row.id)
-    return row
+    if (!row) return undefined
+    const noteAdded = !row.note && note !== ''
+    if (noteAdded) setNote.run(note, at, row.id)
+    return { row, noteAdded }
   }
 
   function insertSave(
@@ -195,10 +214,12 @@ export function createSavesRepo(
     createLink({ url, note }) {
       const link = parseLink(url)
       if (!link) return { ok: false, error: 'invalid_url' }
-      return guarded('Saving a link failed', (): CreateSaveResult => {
+      return guarded('Saving a link failed', (): CreateLinkResult => {
         const at = now().toISOString()
         const found = existing(link, note.trim(), at)
-        if (found) return { ok: true, save: get(found.id)!, duplicate: true }
+        if (found) {
+          return { ok: true, save: get(found.row.id)!, duplicate: true, noteAdded: found.noteAdded }
+        }
         return { ok: true, save: insertSave('link', link, note.trim(), null, at), duplicate: false }
       })
     },
@@ -209,9 +230,15 @@ export function createSavesRepo(
         const at = now().toISOString()
         const found = link && existing(link, note.trim(), at)
         if (found) {
-          const attached = !found.screenshot_path
-          if (attached) setScreenshot.run(screenshotPath, at, found.id)
-          return { ok: true, save: get(found.id)!, duplicate: true, attached }
+          const attached = !found.row.screenshot_path
+          if (attached) setScreenshot.run(screenshotPath, at, found.row.id)
+          return {
+            ok: true,
+            save: get(found.row.id)!,
+            duplicate: true,
+            attached,
+            noteAdded: found.noteAdded
+          }
         }
         const save = insertSave('screenshot', link, note.trim(), screenshotPath, at)
         return { ok: true, save, duplicate: false }
@@ -239,6 +266,8 @@ export function createSavesRepo(
       // Float32Array uses the platform's byte order, and every Mac is little-endian.
       embedding.run(Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength), hash, id)
     },
+    withoutEmbedding: () => noEmbedding.all().map((row) => row.id),
+    withoutDescription: () => noDescription.all().map((row) => row.id),
     embeddingHash: (id) => hashOf.get(id)?.embedded_hash ?? null,
     embeddings: () =>
       allEmbeddings.all().map((row) => {

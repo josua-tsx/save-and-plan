@@ -9,6 +9,53 @@ beforeEach(() => {
   repo = createSavesRepo(openDatabase(':memory:'), () => new Date(clock++))
 })
 
+test('a duplicate that fills an empty note says so', () => {
+  const first = repo.createLink({ url: 'https://example.com/a', note: '' })
+  if (!first.ok) throw new Error('expected ok')
+  const again = repo.createLink({ url: 'https://example.com/a', note: 'pasta' })
+  expect(again).toMatchObject({ ok: true, duplicate: true, noteAdded: true })
+  const third = repo.createLink({ url: 'https://example.com/a', note: 'other' })
+  expect(third).toMatchObject({ ok: true, duplicate: true, noteAdded: false })
+})
+
+test('lists saves missing an embedding or an image description', () => {
+  const link = repo.createLink({ url: 'https://example.com/a', note: 'x' })
+  const shot = repo.createScreenshot({ url: '', note: '', screenshotPath: 'screenshots/a.png' })
+  if (!link.ok || !shot.ok) throw new Error('expected ok')
+  repo.setStatus(link.save.id, 'ready')
+  expect(repo.withoutEmbedding()).toEqual([link.save.id])
+  repo.setStatus(shot.save.id, 'partial')
+  expect(repo.withoutEmbedding().sort()).toEqual([link.save.id, shot.save.id].sort())
+  expect(repo.withoutDescription()).toEqual([shot.save.id])
+  repo.setEmbedding(link.save.id, new Float32Array([1]), 'h')
+  expect(repo.withoutEmbedding()).toEqual([shot.save.id])
+})
+
+test('stored embeddings stay current after a write', () => {
+  const r = repo.createLink({ url: 'https://example.com/a', note: 'x' })
+  if (!r.ok) throw new Error('expected ok')
+  expect(repo.embeddings()).toEqual([])
+  repo.setEmbedding(r.save.id, new Float32Array([1, 2]), 'h1')
+  expect([...repo.embeddings()[0].vector]).toEqual([1, 2])
+  repo.setEmbedding(r.save.id, new Float32Array([3, 4]), 'h2')
+  expect([...repo.embeddings()[0].vector]).toEqual([3, 4])
+})
+
+test('reading 5000 stored embeddings is quick', () => {
+  const db = openDatabase(':memory:')
+  const big = createSavesRepo(db)
+  db.transaction(() => {
+    for (let i = 0; i < 5000; i++) {
+      const r = big.createLink({ url: `https://example.com/${i}`, note: 'x' })
+      if (r.ok) big.setEmbedding(r.save.id, new Float32Array(3072).fill(i), 'h')
+    }
+  })()
+  big.embeddings()
+  const started = performance.now()
+  expect(big.embeddings()).toHaveLength(5000)
+  expect(performance.now() - started).toBeLessThan(100)
+})
+
 test('creates a link save', () => {
   const r = repo.createLink({ url: 'https://youtu.be/abc123?si=XYZ', note: '  AI captions tool ' })
   if (!r.ok) throw new Error('expected ok')

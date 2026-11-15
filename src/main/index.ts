@@ -258,6 +258,8 @@ if (!app.requestSingleInstanceLock()) {
       }
     })
     queue.start()
+    // Embeddings that ran out of retries, for example on Gemini's rate limit, get another try.
+    if (keys.get()) for (const id of saves.withoutEmbedding()) queue.enqueueFrom(id, 'embed')
     shortcuts.start()
     reminders.start()
 

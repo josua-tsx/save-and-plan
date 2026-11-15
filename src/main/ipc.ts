@@ -90,6 +90,7 @@ export function registerIpc({
         note: String(input?.note ?? '')
       })
       if (result.ok && !result.duplicate) queue.enqueue(result.save.id)
+      if (result.ok && result.noteAdded) queue.enqueueFrom(result.save.id, 'understand')
       return afterSave(result)
     }
   )
@@ -101,6 +102,9 @@ export function registerIpc({
         { saves, mediaRoot, enqueue: (id) => queue.enqueue(id) },
         { image: input?.image, url: String(input?.url ?? ''), note: String(input?.note ?? '') }
       )
+      if (result.ok && result.noteAdded && !result.attached) {
+        queue.enqueueFrom(result.save.id, 'understand')
+      }
       return afterSave(result)
     }
   )
@@ -224,9 +228,10 @@ export function registerIpc({
       throw new Error('Could not save the key')
     }
     // Saves processed without a key get their description and embedding now.
-    if (queue.enqueueWhereEmpty(['describe', 'embed']) > 0) {
-      mainWindow.send(CHANNELS.savesChanged, undefined)
-    }
+    const describe = new Set(saves.withoutDescription())
+    for (const id of describe) queue.enqueueFrom(id, 'describe')
+    for (const id of saves.withoutEmbedding()) if (!describe.has(id)) queue.enqueueFrom(id, 'embed')
+    mainWindow.send(CHANNELS.savesChanged, undefined)
     return { ok: true, state: keys.state() }
   })
   ipcMain.handle(CHANNELS.settingsClearGeminiKey, (event): GeminiKeyState => {

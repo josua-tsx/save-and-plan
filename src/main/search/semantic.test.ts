@@ -113,6 +113,33 @@ describe('createSearch', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
+  it('a failed query embedding pauses requests for 30 s', async () => {
+    let clock = 0
+    const fetch = vi.fn<Fetcher>(async () => new Response('{}', { status: 429 }))
+    const search = createSearch({ ...deps({ fetch }), now: () => clock })
+    expect(await search.search('a')).toEqual(['words'])
+    clock = 29_000
+    expect(await search.search('b')).toEqual(['words'])
+    expect(fetch).toHaveBeenCalledOnce()
+    clock = 31_000
+    await search.search('c')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('ranks 5000 saves quickly', async () => {
+    const random = (): Float32Array =>
+      Float32Array.from({ length: 3072 }, () => Math.random() - 0.5)
+    const many = Array.from({ length: 5000 }, (_, i) => ({ id: `s${i}`, vector: random() }))
+    const query = random()
+    const fetch: Fetcher = async () =>
+      new Response(JSON.stringify({ embedding: { values: [...query] } }))
+    const search = createSearch(deps({ fetch, stored: many }))
+    await search.search('warm up')
+    const started = performance.now()
+    await search.search('warm up')
+    expect(performance.now() - started).toBeLessThan(200)
+  })
+
   it('offline falls back to keywords', async () => {
     const fetch: Fetcher = async () => {
       throw new TypeError('fetch failed')

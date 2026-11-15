@@ -124,8 +124,6 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE plans ADD COLUMN reminded_day TEXT;`,
   `
   ALTER TABLE saves ADD COLUMN embedded_hash TEXT;
-  -- Saves from before embeddings existed run through every step once.
-  UPDATE saves SET status = 'processing';
   `
 ]
 

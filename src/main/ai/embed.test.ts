@@ -98,10 +98,10 @@ describe('the embed step', () => {
     expect([...saves.embeddings()[0].vector]).toEqual([2])
   })
 
-  it('no key is empty', async () => {
+  it('no key is done, so the save is not marked partial', async () => {
     const fetch = vi.fn<Fetcher>()
     const step = createEmbedStep({ keys: keyStore(null), fetch, saves })
-    expect(await step(linkSave())).toBe('empty')
+    expect(await step(linkSave())).toBe('done')
     expect(fetch).not.toHaveBeenCalled()
   })
 

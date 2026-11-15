@@ -46,8 +46,9 @@ export function createEmbedStep(deps: { keys: KeyStore; fetch: Fetcher; saves: S
     const text = formatDocument(save.title, body)
     const hash = createHash('sha256').update(`${GEMINI_EMBED_MODEL}\n${text}`).digest('hex')
     if (saves.embeddingHash(save.id) === hash) return 'done'
+    // Gemini is optional, so no key is not a partial save. Saving a key embeds these later.
     const key = keys.get()
-    if (!key) return 'empty'
+    if (!key) return 'done'
     let vector: Float32Array
     try {
       vector = await embedText({ key, model: GEMINI_EMBED_MODEL, text, fetch })

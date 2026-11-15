@@ -15,8 +15,8 @@ export type Step = (save: Save) => Promise<'done' | 'empty'>
 export interface JobQueue {
   /** Starts the save's processing over from the first step. */
   enqueue(saveId: string): void
-  /** Starts over every save where one of `steps` came back empty. Returns how many. */
-  enqueueWhereEmpty(steps: StepName[]): number
+  /** Reruns `step` and the steps after it, unless the save is still being processed. */
+  enqueueFrom(saveId: string, step: StepName): void
   start(): void
   /** Runs the oldest due job, if there is one. Returns whether it ran one. */
   runDue(): Promise<boolean>
@@ -81,9 +81,11 @@ export function createJobQueue({
   const resetRunning = db.prepare(
     "UPDATE jobs SET status = 'pending', updated_at = ? WHERE status = 'running'"
   )
-  const emptyAt = db.prepare<[string], { save_id: string }>(
-    `SELECT DISTINCT save_id FROM jobs
-     WHERE status = 'empty' AND step IN (SELECT value FROM json_each(?))`
+  const activeJobs = db.prepare<[string], { n: number }>(
+    "SELECT count(*) AS n FROM jobs WHERE save_id = ? AND status IN ('pending','running')"
+  )
+  const deleteSteps = db.prepare(
+    'DELETE FROM jobs WHERE save_id = ? AND step IN (SELECT value FROM json_each(?))'
   )
   const orphans = db.prepare<[], { id: string }>(
     `SELECT id FROM saves WHERE status = 'processing' AND NOT EXISTS (
@@ -97,6 +99,15 @@ export function createJobQueue({
     deleteJobs.run(saveId)
     insertJob.run(randomUUID(), saveId, STEP_ORDER[0], at, at, at)
     saves.setStatus(saveId, 'processing')
+  })
+
+  const enqueueFromNow = db.transaction((saveId: string, step: StepName): boolean => {
+    if (activeJobs.get(saveId)!.n > 0) return false
+    const at = iso()
+    deleteSteps.run(saveId, JSON.stringify(STEP_ORDER.slice(STEP_ORDER.indexOf(step))))
+    insertJob.run(randomUUID(), saveId, step, at, at, at)
+    saves.setStatus(saveId, 'processing')
+    return true
   })
 
   const takeDue = db.transaction((): JobRow | undefined => {
@@ -206,11 +217,8 @@ export function createJobQueue({
       enqueueNow(saveId)
       if (started) schedule(0)
     },
-    enqueueWhereEmpty(steps) {
-      const ids = emptyAt.all(JSON.stringify(steps)).map((row) => row.save_id)
-      for (const id of ids) enqueueNow(id)
-      if (started && ids.length > 0) schedule(0)
-      return ids.length
+    enqueueFrom(saveId, step) {
+      if (enqueueFromNow(saveId, step) && started) schedule(0)
     },
     start() {
       resetRunning.run(iso())

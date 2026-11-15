@@ -179,21 +179,25 @@ test('start resets running jobs', async () => {
   expect(saves.get(save.id)?.status).toBe('ready')
 })
 
-test('saves whose given steps came back empty run again', async () => {
-  step = async () => 'empty'
-  const skipped = newSave()
-  queue.enqueue(skipped.id)
-  await drain()
-  step = async () => 'done'
-  const fine = newSave()
-  queue.enqueue(fine.id)
+test('enqueueFrom runs only that step and the ones after it', async () => {
+  const save = newSave()
+  queue.enqueue(save.id)
   await drain()
   order = []
-  expect(queue.enqueueWhereEmpty(['read_text'])).toBe(0)
-  expect(queue.enqueueWhereEmpty(['extract', 'describe'])).toBe(1)
+  queue.enqueueFrom(save.id, 'understand')
+  expect(saves.get(save.id)?.status).toBe('processing')
+  await drain()
+  expect(order).toEqual(['understand', 'embed'])
+  expect(jobs(save.id)).toHaveLength(5)
+  expect(saves.get(save.id)?.status).toBe('ready')
+})
+
+test('enqueueFrom leaves a save that is still processing alone', async () => {
+  const save = newSave()
+  queue.enqueue(save.id)
+  queue.enqueueFrom(save.id, 'embed')
   await drain()
   expect(order).toEqual(['extract', 'read_text', 'describe', 'understand', 'embed'])
-  expect(saves.get(skipped.id)?.status).toBe('ready')
 })
 
 test('start queues processing saves that have no job', () => {
