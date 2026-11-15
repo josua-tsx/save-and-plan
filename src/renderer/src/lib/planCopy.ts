@@ -7,6 +7,7 @@ export interface PreviewDay {
   day: string
   saves: Save[]
   minutes: number
+  guessed: boolean
 }
 
 export function saveName(save: Save): string {
@@ -27,20 +28,26 @@ export function previewDays(
   dailyMinutes: number | null
 ): PreviewDay[] {
   const dayCount = daysBetween(startDay, endDay) + 1
-  const lengths = saves.map((save) => itemMinutes(save.durationSeconds).minutes)
+  const lengths = saves.map((save) => itemMinutes(save.durationSeconds))
   const indexes =
     dailyMinutes === null
       ? spreadByCount(saves.length, dayCount)
-      : spreadByTime(lengths, dayCount, dailyMinutes)
+      : spreadByTime(
+          lengths.map((length) => length.minutes),
+          dayCount,
+          dailyMinutes
+        )
   const total = Math.max(dayCount, ...indexes.map((i) => i + 1))
   const days: PreviewDay[] = Array.from({ length: total }, (_, i) => ({
     day: addDays(startDay, i),
     saves: [],
-    minutes: 0
+    minutes: 0,
+    guessed: false
   }))
   saves.forEach((save, i) => {
     days[indexes[i]].saves.push(save)
-    days[indexes[i]].minutes += lengths[i]
+    days[indexes[i]].minutes += lengths[i].minutes
+    if (lengths[i].guessed) days[indexes[i]].guessed = true
   })
   return days
 }

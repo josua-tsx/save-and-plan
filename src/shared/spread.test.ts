@@ -42,7 +42,9 @@ describe('spreadByTime', () => {
 describe('itemMinutes', () => {
   it('unknown length counts as 15', () => {
     expect(itemMinutes(null)).toEqual({ minutes: 15, guessed: true })
-    expect(itemMinutes(61)).toEqual({ minutes: 2, guessed: false })
+    expect(itemMinutes(61)).toEqual({ minutes: 1, guessed: false })
+    expect(itemMinutes(127)).toEqual({ minutes: 2, guessed: false })
+    expect(itemMinutes(20)).toEqual({ minutes: 1, guessed: false })
     expect(itemMinutes(0)).toEqual({ minutes: 15, guessed: true })
   })
 })

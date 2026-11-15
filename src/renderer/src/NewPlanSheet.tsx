@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { addDays, daysBetween, localDay, weekdayShort } from '@shared/days'
 import type { Save } from '@shared/types'
 import { mediaUrl, photoOf } from './lib/format'
-import { overflowNote, previewDays, saveName } from './lib/planCopy'
+import { formatMinutes, overflowNote, previewDays, saveName } from './lib/planCopy'
 
 interface Props {
   saves: Save[]
@@ -189,7 +189,9 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
                     </span>
                   )}
                   <span className="preview-minutes tabular">
-                    {budget !== null ? `${day.minutes} / ${budget} min` : `${day.minutes} min`}
+                    {budget !== null
+                      ? `${day.guessed ? 'about ' : ''}${day.minutes} / ${budget} min`
+                      : formatMinutes(day.minutes, day.guessed)}
                   </span>
                 </div>
               )

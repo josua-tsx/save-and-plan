@@ -3,7 +3,7 @@ export const UNKNOWN_MINUTES = 15
 
 export function itemMinutes(durationSeconds: number | null): { minutes: number; guessed: boolean } {
   return durationSeconds && durationSeconds > 0
-    ? { minutes: Math.ceil(durationSeconds / 60), guessed: false }
+    ? { minutes: Math.max(1, Math.round(durationSeconds / 60)), guessed: false }
     : { minutes: UNKNOWN_MINUTES, guessed: true }
 }
 

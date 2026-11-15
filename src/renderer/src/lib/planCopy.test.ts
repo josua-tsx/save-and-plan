@@ -111,7 +111,8 @@ describe('sheet copy', () => {
     saves.forEach((s, i) => {
       expect(byCount[indexes[i]].saves).toContain(s)
     })
-    expect(byCount[0]).toMatchObject({ day: '2026-11-15', minutes: 15 })
+    expect(byCount[0]).toMatchObject({ day: '2026-11-15', minutes: 15, guessed: true })
+    expect(byCount[2]).toMatchObject({ minutes: 0, guessed: false })
 
     const timed = [save('x', 2400), save('y', 2400), save('z', 2400)]
     const byTime = previewDays(timed, '2026-11-15', '2026-11-16', 45)
