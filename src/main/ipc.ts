@@ -34,7 +34,7 @@ const MAX_PLAN_SAVES = 500
 interface IpcDeps {
   saves: SavesRepo
   plans: PlansRepo
-  search(query: string): string[]
+  search(query: string): Promise<string[]>
   mediaRoot: string
   queue: JobQueue
   shortcuts: ShortcutManager
@@ -76,7 +76,7 @@ export function registerIpc({
   }
 
   ipcMain.handle(CHANNELS.savesList, (): Save[] => saves.list())
-  ipcMain.handle(CHANNELS.savesSearch, (_event, query: unknown): string[] =>
+  ipcMain.handle(CHANNELS.savesSearch, async (_event, query: unknown): Promise<string[]> =>
     typeof query === 'string' && query.length <= MAX_QUERY ? search(query) : []
   )
   ipcMain.handle(CHANNELS.savesTakeHighlight, (): string | null => highlight.take())

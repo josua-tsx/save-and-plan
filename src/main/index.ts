@@ -33,6 +33,7 @@ import { registerIpc } from './ipc'
 import { createNavigation } from './navigation'
 import { createReminderScheduler, dueReminders, reminderText } from './reminders'
 import { createKeywordSearch } from './search/keyword'
+import { createSearch } from './search/semantic'
 import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
 import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
@@ -229,11 +230,17 @@ if (!app.requestSingleInstanceLock()) {
       }
     })
 
-    const keyword = createKeywordSearch(db)
+    const search = createSearch({
+      keyword: createKeywordSearch(db),
+      saves,
+      keys,
+      fetch: globalThis.fetch,
+      onTiming: logTiming ? (ms) => console.log(`search ranked in ${Math.round(ms)} ms`) : undefined
+    })
     registerIpc({
       saves,
       plans,
-      search: (query) => keyword.search(query),
+      search: (query) => search.search(query),
       mediaRoot,
       queue,
       shortcuts,
