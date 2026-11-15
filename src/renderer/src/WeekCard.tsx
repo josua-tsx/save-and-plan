@@ -39,6 +39,7 @@ export function WeekCard({ item, onMenu }: Props): React.JSX.Element {
           className="week-card-more"
           aria-label="More"
           onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
           onClick={onMenu}
         >
           <svg viewBox="0 0 16 16" aria-hidden>

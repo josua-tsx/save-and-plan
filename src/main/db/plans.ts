@@ -130,7 +130,7 @@ export function createPlansRepo(
       isDay(day) &&
       day >= today &&
       day >= plan.start_day &&
-      daysBetween(plan.start_day, day) < MAX_DAYS
+      (day <= plan.end_day || day <= today || daysBetween(plan.start_day, day) < MAX_DAYS)
     )
   }
 

@@ -312,6 +312,17 @@ describe('week editing', () => {
     expect(plans.move('nope', TODAY, 0, TODAY)).toBe(false)
   })
 
+  it('a plan rolled past 60 days still moves within today', () => {
+    const [a, b] = addSaves(2)
+    clock = new Date(2026, 8, 1, 9)
+    const id = plan([a, b], { startDay: '2026-09-01', endDay: '2026-09-01' })
+    clock = new Date(2026, 10, 15, 9)
+    plans.get(id, TODAY)
+    expect(plans.move(itemOf(b), TODAY, 0, TODAY)).toBe(true)
+    expect(order(id, TODAY)).toEqual([b, a])
+    expect(plans.move(itemOf(a), '2026-11-16', 0, TODAY)).toBe(false)
+  })
+
   it('move past the end moves the end day', () => {
     const [a] = addSaves(1)
     const id = plan([a])

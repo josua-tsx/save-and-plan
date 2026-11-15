@@ -331,6 +331,7 @@ export function MainView(): React.JSX.Element {
             today && <TodayView today={today} onPlanThese={planThese} />
           ) : view.kind === 'week' ? (
             <WeekView
+              key={view.planId}
               planId={view.planId}
               saves={saves}
               today={today?.day ?? localDay(new Date())}

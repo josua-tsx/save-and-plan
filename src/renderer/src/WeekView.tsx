@@ -81,7 +81,8 @@ function SortableCard({
 }): React.JSX.Element {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
-    disabled,
+    // Still a drop target, so a drop here is refused and returns instead of landing next door.
+    disabled: { draggable: disabled, droppable: false },
     transition: CARD_MOVE ?? null
   })
   return (
@@ -129,7 +130,7 @@ function DayColumn({
   today: string
 }): React.JSX.Element {
   const past = day.day < today
-  const { setNodeRef } = useDroppable({ id: DAY_PREFIX + day.day, disabled: past })
+  const { setNodeRef } = useDroppable({ id: DAY_PREFIX + day.day })
   return (
     <section
       className={past ? 'week-column week-column-past' : 'week-column'}
@@ -283,7 +284,7 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
     const isShelfSave = id.startsWith(SAVE_PREFIX)
     const original = data!.days.find((day) => day.items.some((item) => item.id === id))
     finish()
-    if (!target) return void loadRef.current()
+    if (!target) return setPending(null)
     let write: Promise<boolean> | null = null
     if (target === SHELF) {
       if (!isShelfSave) write = window.api.plans.remove(id)
