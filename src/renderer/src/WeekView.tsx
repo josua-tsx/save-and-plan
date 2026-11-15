@@ -25,7 +25,9 @@ import { CSS } from '@dnd-kit/utilities'
 import { dayLabel, weekdayShort } from '@shared/days'
 import { isTime } from '@shared/times'
 import type { PlanDay, PlanDays, Save, TodayItem } from '@shared/types'
+import { ArrangePill } from './ArrangePill'
 import { Icon } from './Icon'
+import { arrangingLabel } from './lib/arrange'
 import { dayTotalLabel, saveName, weekLabel } from './lib/planCopy'
 import {
   applyAdd,
@@ -124,19 +126,19 @@ function DayHeader({
 function DayColumn({
   day,
   budget,
-  today
+  today,
+  glowing
 }: {
   day: PlanDay
   budget: number | null
   today: string
+  glowing: boolean
 }): React.JSX.Element {
   const past = day.day < today
   const { setNodeRef } = useDroppable({ id: DAY_PREFIX + day.day })
+  const className = ['week-column', past && 'week-column-past', glowing && 'week-column-glow']
   return (
-    <section
-      className={past ? 'week-column week-column-past' : 'week-column'}
-      aria-label={dayLabel(day.day)}
-    >
+    <section className={className.filter(Boolean).join(' ')} aria-label={dayLabel(day.day)}>
       <DayHeader day={day} budget={budget} isToday={day.day === today} />
       <SortableContext
         id={DAY_PREFIX + day.day}
@@ -158,12 +160,19 @@ function DayColumn({
   )
 }
 
-function Shelf({ items }: { items: TodayItem[] }): React.JSX.Element {
+function Shelf({
+  items,
+  status
+}: {
+  items: TodayItem[]
+  status: string | null
+}): React.JSX.Element {
   const { setNodeRef } = useDroppable({ id: SHELF })
   return (
     <section className="week-shelf" aria-label="Not planned yet">
       <h2 className="section-title">
         Not planned yet <span className="toolbar-meta tabular">{items.length}</span>
+        {status && <span className="week-shelf-status">{status}</span>}
       </h2>
       <SortableContext
         id={SHELF}
@@ -188,6 +197,7 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [reminderDraft, setReminderDraft] = useState<string | null>(null)
+  const [arranging, setArranging] = useState(false)
   const loads = useRef(0)
   const dragging = useRef(false)
   const missing = useRef(onMissing)
@@ -221,6 +231,9 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
   const allDays = withPending(data.days, pending, saves)
   const days = weekDays(allDays, data.plan.startDay, shown)
   const budget = data.plan.dailyMinutes
+  const arrangeDays = data.days
+    .map((day) => day.day)
+    .filter((day) => day >= today && day >= data.plan.startDay && day <= data.plan.endDay)
   const planned = allDays.flatMap((day) => day.items)
   const shelf = saves
     .filter((save) => !save.planned && !planned.some((item) => item.save.id === save.id))
@@ -377,16 +390,28 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
           </span>
         </div>
 
-        <div
-          key={shown}
-          className={direction ? `week-columns week-slide-${direction}` : 'week-columns'}
-        >
-          {days.map((day) => (
-            <DayColumn key={day.day} day={day} budget={budget} today={today} />
-          ))}
+        <div className="week-board">
+          <div
+            key={shown}
+            className={direction ? `week-columns week-slide-${direction}` : 'week-columns'}
+          >
+            {days.map((day) => (
+              <DayColumn
+                key={day.day}
+                day={day}
+                budget={budget}
+                today={today}
+                glowing={arranging && arrangeDays.includes(day.day)}
+              />
+            ))}
+          </div>
+          <ArrangePill key={planId} planId={planId} onRunning={setArranging} />
         </div>
 
-        <Shelf items={shelfItems} />
+        <Shelf
+          items={shelfItems}
+          status={arranging && arrangeDays.length ? arrangingLabel(arrangeDays) : null}
+        />
       </div>
       <DragOverlay dropAnimation={reduceMotion ? null : { duration: 200, easing: 'ease-out' }}>
         {active && (

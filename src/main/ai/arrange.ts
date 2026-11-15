@@ -1,4 +1,4 @@
-import { addDays, weekdayShort } from '@shared/days'
+import { addDays, weekdayLong } from '@shared/days'
 import { saveName } from '@shared/names'
 import { itemMinutes } from '@shared/spread'
 import type { ArrangeResult, Placement, PlanDays, TodayItem } from '@shared/types'
@@ -18,16 +18,6 @@ export interface ArrangeRequest {
 
 const SYSTEM =
   "You arrange saved items into the days of a plan. Give every item exactly one day from the plan's days. Follow the user's instruction."
-
-const WEEKDAYS: Record<string, string> = {
-  Sun: 'Sunday',
-  Mon: 'Monday',
-  Tue: 'Tuesday',
-  Wed: 'Wednesday',
-  Thu: 'Thursday',
-  Fri: 'Friday',
-  Sat: 'Saturday'
-}
 
 /** Unfinished items in day then position order, and the days from today on. */
 export function arrangeable(plan: PlanDays, today: string): { items: TodayItem[]; days: string[] } {
@@ -56,7 +46,7 @@ export function buildArrangeRequest(
     `Instruction: ${instruction}`,
     '',
     "The plan's days:",
-    ...days.map((day) => `- ${day} (${WEEKDAYS[weekdayShort(day)]})`),
+    ...days.map((day) => `- ${day} (${weekdayLong(day)})`),
     '',
     'Items:',
     ...lines
