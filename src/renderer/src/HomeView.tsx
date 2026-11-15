@@ -21,7 +21,7 @@ export function HomeView({ saves, sources, accelerator, onOpenSource }: Props): 
 
   async function submit(event: React.FormEvent): Promise<void> {
     event.preventDefault()
-    if (saving) return
+    if (saving || !url.trim()) return
     setSaving(true)
     try {
       const result = await window.api.saves.createLink({ url, note: '' })
