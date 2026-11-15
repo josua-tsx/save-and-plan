@@ -22,12 +22,34 @@ test('creates a link save', () => {
     caption: null,
     durationSeconds: null,
     screenshotPath: null,
+    extractedText: null,
+    imageDescription: null,
+    summary: null,
+    tags: [],
     done: false,
     createdAt: '2026-11-14T09:00:00.000Z',
     updatedAt: '2026-11-14T09:00:00.000Z'
   })
   expect(r.save.id).toMatch(/^[0-9a-f-]{36}$/)
   expect(repo.get(r.save.id)).toEqual(r.save)
+})
+
+test('applyExtraction stores understanding fields and keeps the rest', () => {
+  const r = repo.createLink({ url: 'https://example.com/a', note: 'pasta' })
+  if (!r.ok) throw new Error('expected ok')
+  repo.applyExtraction(r.save.id, {
+    title: 'A',
+    summary: 'A quick pasta.',
+    tags: ['pasta', 'dinner']
+  })
+  repo.applyExtraction(r.save.id, { extractedText: 'Step 1' })
+  expect(repo.get(r.save.id)).toMatchObject({
+    title: 'A',
+    summary: 'A quick pasta.',
+    tags: ['pasta', 'dinner'],
+    extractedText: 'Step 1',
+    imageDescription: null
+  })
 })
 
 test('lists newest first', () => {

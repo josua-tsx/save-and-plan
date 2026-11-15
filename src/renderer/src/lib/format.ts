@@ -1,15 +1,6 @@
 import type { Platform, Save } from '@shared/types'
 
-export const PLATFORM_LABELS: Record<Platform, string> = {
-  youtube: 'YouTube',
-  facebook: 'Facebook',
-  instagram: 'Instagram',
-  tiktok: 'TikTok',
-  x: 'X',
-  reddit: 'Reddit',
-  pinterest: 'Pinterest',
-  other: 'Web'
-}
+export { PLATFORM_LABELS } from '@shared/platforms'
 
 /** A link as a person reads it: no scheme, no "www.", no trailing slash. */
 export function displayUrl(url: string): string {

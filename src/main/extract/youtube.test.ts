@@ -87,3 +87,28 @@ test('oembed 503 throws', async () => {
     )
   ).rejects.toThrow('HTTP 503')
 })
+
+const watchWith =
+  (description: string): Route =>
+  () =>
+    fakeResponse(
+      `<script>var x = {"videoDetails":{"lengthSeconds":"213","shortDescription":${JSON.stringify(description)}}}</script>`
+    )
+
+test('reads the description from the watch page', async () => {
+  const fetcher = routes(
+    () => fakeResponse(OEMBED, { contentType: 'application/json' }),
+    watchWith('Line one\nLine "two" 📚')
+  )
+  const result = await extractYouTube(VIDEO, fetcher)
+  expect(result.caption).toBe('Line one Line "two" 📚')
+  expect(result.durationSeconds).toBe(213)
+})
+
+test('a long description is cut to 2000 characters', async () => {
+  const fetcher = routes(
+    () => fakeResponse(OEMBED, { contentType: 'application/json' }),
+    watchWith('x'.repeat(5000))
+  )
+  expect((await extractYouTube(VIDEO, fetcher)).caption).toHaveLength(2000)
+})

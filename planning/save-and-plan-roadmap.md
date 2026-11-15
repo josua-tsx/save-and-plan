@@ -185,11 +185,11 @@ What this decides:
 **Work:**
 
 - [ ] Settings screen to enter the Gemini key, stored in the Keychain.
-- [ ] Swift helper that runs Apple Vision text reading on an image and prints JSON. Bundle it with the app (FR-10).
-- [ ] Start `fm serve` from the app when needed and call it for summaries and tags (FR-12).
+- [x] Swift helper that runs Apple Vision text reading on an image and prints JSON. Bundle it with the app (FR-10).
+- [x] Start `fm serve` from the app when needed and call it for summaries and tags (FR-12).
 - [ ] Gemini image descriptions for screenshots and thumbnails (FR-10).
-- [ ] Handle a missing key and an unavailable Apple model as described in the edge cases.
-- [ ] Decide how to get YouTube transcripts for summaries, or summarize from title and description only. Phase 2 does not fetch them (gate A).
+- [ ] Handle a missing key and an unavailable Apple model as described in the edge cases. The Apple half is done: an unavailable model retries, then leaves the save partial with everything else kept.
+- [x] Decide how to get YouTube transcripts for summaries, or summarize from title and description only. Decided: summaries use the title, channel, and the description from the watch page. Transcripts stay out, since the only working method uses YouTube's private player API.
 
 **Acceptance checks:**
 
@@ -198,6 +198,8 @@ What this decides:
 - With the Gemini key removed, saves still complete as partial, and adding the key back and retrying fills in the missing parts.
 - Searching the app's data folder for the Gemini key finds nothing.
 - Watching network traffic while saving a screenshot shows calls only to the platform's site and Gemini.
+
+**Local AI result, 2026-11-15:** checked in the running app on 14 real saves. Every save got its image text read and a summary with tags, including a pasted screenshot of an article ("An article discusses the importance of craft and context in app design before launching new apps."). Summaries are good. Tags sometimes include a stray word, such as "diaper" on a design article. Not run by hand: turning Apple Intelligence off. Automated tests cover that path. The Gemini items wait on gate B.
 
 ### Phase 4: find saves by describing them
 

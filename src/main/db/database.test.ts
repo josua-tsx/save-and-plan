@@ -33,8 +33,29 @@ test('migration 2 marks existing link saves processing', () => {
   v1.close()
 
   const db = openDatabase(file)
-  expect(db.pragma('user_version', { simple: true })).toBe(2)
+  expect(db.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length)
   expect(db.prepare("SELECT status FROM saves WHERE id = 'a'").get()).toEqual({
     status: 'processing'
   })
+})
+
+test('migration 3 marks unsummarized saves processing', () => {
+  const file = tempFile()
+  const v2 = new Database(file)
+  v2.exec(MIGRATIONS[0])
+  v2.exec(MIGRATIONS[1])
+  v2.pragma('user_version = 2')
+  const insert = v2.prepare(
+    `INSERT INTO saves (id, kind, platform, note, summary, status, created_at, updated_at)
+     VALUES (?, 'screenshot', 'other', '', ?, 'ready', 'x', 'x')`
+  )
+  insert.run('plain', null)
+  insert.run('summarized', 'Already done.')
+  v2.close()
+  const db = openDatabase(file)
+  expect(db.pragma('user_version', { simple: true })).toBe(3)
+  expect(db.prepare('SELECT id, status FROM saves ORDER BY id').all()).toEqual([
+    { id: 'plain', status: 'processing' },
+    { id: 'summarized', status: 'ready' }
+  ])
 })

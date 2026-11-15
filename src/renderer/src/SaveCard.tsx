@@ -26,7 +26,7 @@ export function SaveCard({ save, highlighted = false, cardRef }: CardProps): Rea
   const processing = save.status === 'processing'
   const partial = save.status === 'partial'
   const tile = photo ? 'photo' : processing ? 'processing' : partial ? 'partial' : null
-  const known = save.title ?? save.caption
+  const known = save.title ?? save.caption ?? save.summary
   const title = known ?? (processing ? null : save.url ? displayUrl(save.url) : 'Screenshot')
   const meta = [PLATFORM_LABELS[save.platform], save.author, formatSaveDate(save.createdAt)]
   if (partial) meta.push('Partial')

@@ -2,6 +2,9 @@ import { app, clipboard, globalShortcut } from 'electron'
 import { join } from 'path'
 import { optimizer } from '@electron-toolkit/utils'
 import { CHANNELS } from '@shared/api'
+import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
+import { createAppleModel } from './ai/appleModel'
+import { createUnderstandStep } from './ai/understand'
 import { openDatabase } from './db/database'
 import { createSavesRepo } from './db/saves'
 import { createSettingsStore } from './db/settings'
@@ -13,6 +16,7 @@ import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
 import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
 import { createShortcutManager } from './shortcut'
+import { createReadTextStep, createTextReader } from './vision/readText'
 import { createMainWindow, type MainWindow } from './windows/mainWindow'
 import { createSaveWindow } from './windows/saveWindow'
 
@@ -62,6 +66,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     )
 
+    const model = createAppleModel({ socketPath: join(mediaRoot, 'fm.sock') })
     const queue = createJobQueue({
       db,
       saves,
@@ -71,7 +76,13 @@ if (!app.requestSingleInstanceLock()) {
           saves,
           mediaRoot,
           render: renderPage
-        })
+        }),
+        read_text: createReadTextStep({
+          readText: createTextReader(readTextHelper),
+          saves,
+          mediaRoot
+        }),
+        understand: createUnderstandStep({ chat: model.chat, saves })
       },
       onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
     })
@@ -98,6 +109,7 @@ if (!app.requestSingleInstanceLock()) {
     app.on('will-quit', () => {
       globalShortcut.unregisterAll()
       queue.stop()
+      model.stop()
       db.close()
     })
   })

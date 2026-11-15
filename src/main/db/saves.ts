@@ -11,6 +11,10 @@ export interface SaveFields {
   caption?: string
   durationSeconds?: number
   thumbnailPath?: string
+  extractedText?: string
+  imageDescription?: string
+  summary?: string
+  tags?: string[]
 }
 
 export type CreateScreenshotResult = CreateSaveResult & { attached?: boolean }
@@ -40,6 +44,10 @@ interface SaveRow {
   duration_seconds: number | null
   thumbnail_path: string | null
   screenshot_path: string | null
+  extracted_text: string | null
+  image_description: string | null
+  summary: string | null
+  tags: string | null
   status: Save['status']
   done: number
   created_at: string
@@ -48,7 +56,18 @@ interface SaveRow {
 
 const COLUMNS =
   'id, kind, url, platform, note, title, author, caption, duration_seconds, thumbnail_path, ' +
-  'screenshot_path, status, done, created_at, updated_at'
+  'screenshot_path, extracted_text, image_description, summary, tags, status, done, created_at, ' +
+  'updated_at'
+
+function parseTags(text: string | null): string[] {
+  if (!text) return []
+  try {
+    const tags: unknown = JSON.parse(text)
+    return Array.isArray(tags) ? tags.filter((t): t is string => typeof t === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 function toSave(row: SaveRow): Save {
   return {
@@ -63,6 +82,10 @@ function toSave(row: SaveRow): Save {
     durationSeconds: row.duration_seconds,
     thumbnailPath: row.thumbnail_path,
     screenshotPath: row.screenshot_path,
+    extractedText: row.extracted_text,
+    imageDescription: row.image_description,
+    summary: row.summary,
+    tags: parseTags(row.tags),
     status: row.status,
     done: row.done === 1,
     createdAt: row.created_at,
@@ -98,6 +121,10 @@ export function createSavesRepo(
        caption = coalesce(@caption, caption),
        duration_seconds = coalesce(@durationSeconds, duration_seconds),
        thumbnail_path = coalesce(@thumbnailPath, thumbnail_path),
+       extracted_text = coalesce(@extractedText, extracted_text),
+       image_description = coalesce(@imageDescription, image_description),
+       summary = coalesce(@summary, summary),
+       tags = coalesce(@tags, tags),
        updated_at = @at
      WHERE id = @id`
   )
@@ -182,6 +209,10 @@ export function createSavesRepo(
         caption: fields.caption ?? null,
         durationSeconds: fields.durationSeconds ?? null,
         thumbnailPath: fields.thumbnailPath ?? null,
+        extractedText: fields.extractedText ?? null,
+        imageDescription: fields.imageDescription ?? null,
+        summary: fields.summary ?? null,
+        tags: fields.tags ? JSON.stringify(fields.tags) : null,
         at: now().toISOString()
       })
     },
