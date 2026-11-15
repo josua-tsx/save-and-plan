@@ -8,6 +8,20 @@ const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ' +
   'Chrome/130.0 Safari/537.36'
 const LENGTH = /"lengthSeconds":"(\d+)"/
+// Linear: the page can be 3 MB.
+const DESCRIPTION = /"shortDescription":"((?:[^"\\]|\\.)*)"/
+const MAX_CAPTION = 2000
+
+function description(page: string): string | undefined {
+  const escaped = DESCRIPTION.exec(page)?.[1]
+  if (!escaped) return undefined
+  try {
+    const text = (JSON.parse(`"${escaped}"`) as string).replace(/\s+/g, ' ').trim()
+    return text ? text.slice(0, MAX_CAPTION) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export function youTubeVideoId(url: string): string | null {
   const link = parseLink(url)
@@ -47,10 +61,13 @@ export const extractYouTube: Extractor = async (url, fetch) => {
       headers: { 'User-Agent': BROWSER_USER_AGENT, 'Accept-Language': 'en-US' },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
     })
-    const seconds = page.ok && LENGTH.exec(await readTextCapped(page, MAX_PAGE_BYTES))?.[1]
+    const html = page.ok ? await readTextCapped(page, MAX_PAGE_BYTES) : ''
+    const seconds = LENGTH.exec(html)?.[1]
     if (seconds) result.durationSeconds = Number(seconds)
+    const caption = description(html)
+    if (caption) result.caption = caption
   } catch {
-    // The length is optional. The oEmbed fields already make this save useful.
+    // The length and description are optional. The oEmbed fields already make this save useful.
   }
   return result
 }
