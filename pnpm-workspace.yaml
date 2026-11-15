@@ -1,0 +1,9 @@
+# Electron packaging and native-module rebuilds expect a flat node_modules.
+nodeLinker: hoisted
+
+allowBuilds:
+  better-sqlite3: true
+  electron: true
+  esbuild: true
+  # Builds Windows installers only.
+  electron-winstaller: false
