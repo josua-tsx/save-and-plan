@@ -51,6 +51,35 @@ export const MIGRATIONS: string[] = [
   `
   -- Saves from before AI processing existed run through every step once.
   UPDATE saves SET status = 'processing' WHERE summary IS NULL;
+  `,
+  `
+  CREATE VIRTUAL TABLE saves_fts USING fts5(
+    title, note, tags, summary, author, caption, extracted_text, image_description,
+    content='saves', content_rowid='rowid', tokenize='unicode61 remove_diacritics 2'
+  );
+  CREATE TRIGGER saves_fts_insert AFTER INSERT ON saves BEGIN
+    INSERT INTO saves_fts(rowid, title, note, tags, summary, author, caption, extracted_text,
+      image_description)
+    VALUES (new.rowid, new.title, new.note, new.tags, new.summary, new.author, new.caption,
+      new.extracted_text, new.image_description);
+  END;
+  CREATE TRIGGER saves_fts_delete AFTER DELETE ON saves BEGIN
+    INSERT INTO saves_fts(saves_fts, rowid, title, note, tags, summary, author, caption,
+      extracted_text, image_description)
+    VALUES ('delete', old.rowid, old.title, old.note, old.tags, old.summary, old.author,
+      old.caption, old.extracted_text, old.image_description);
+  END;
+  CREATE TRIGGER saves_fts_update AFTER UPDATE ON saves BEGIN
+    INSERT INTO saves_fts(saves_fts, rowid, title, note, tags, summary, author, caption,
+      extracted_text, image_description)
+    VALUES ('delete', old.rowid, old.title, old.note, old.tags, old.summary, old.author,
+      old.caption, old.extracted_text, old.image_description);
+    INSERT INTO saves_fts(rowid, title, note, tags, summary, author, caption, extracted_text,
+      image_description)
+    VALUES (new.rowid, new.title, new.note, new.tags, new.summary, new.author, new.caption,
+      new.extracted_text, new.image_description);
+  END;
+  INSERT INTO saves_fts(saves_fts) VALUES ('rebuild');
   `
 ]
 

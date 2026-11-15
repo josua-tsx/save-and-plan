@@ -53,9 +53,29 @@ test('migration 3 marks unsummarized saves processing', () => {
   insert.run('summarized', 'Already done.')
   v2.close()
   const db = openDatabase(file)
-  expect(db.pragma('user_version', { simple: true })).toBe(3)
+  expect(db.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length)
   expect(db.prepare('SELECT id, status FROM saves ORDER BY id').all()).toEqual([
     { id: 'plain', status: 'processing' },
     { id: 'summarized', status: 'ready' }
   ])
+})
+
+test('migration 4 indexes existing saves', () => {
+  const file = tempFile()
+  const v3 = new Database(file)
+  for (const migration of MIGRATIONS.slice(0, 3)) v3.exec(migration)
+  v3.pragma('user_version = 3')
+  v3.prepare(
+    `INSERT INTO saves (id, kind, platform, note, status, created_at, updated_at)
+     VALUES ('old', 'screenshot', 'other', 'grandma adobo', 'ready', 'x', 'x')`
+  ).run()
+  v3.close()
+  const db = openDatabase(file)
+  expect(
+    db
+      .prepare(
+        "SELECT s.id FROM saves_fts JOIN saves s ON s.rowid = saves_fts.rowid WHERE saves_fts MATCH 'adobo'"
+      )
+      .all()
+  ).toEqual([{ id: 'old' }])
 })
