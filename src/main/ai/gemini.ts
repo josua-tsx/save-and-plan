@@ -22,35 +22,25 @@ interface GenerateResponse {
   candidates?: { content?: { parts?: { text?: string }[] } }[]
 }
 
-/** The description, or null when Gemini answers without text, as it does for a safety block. */
-export async function describeImage(deps: {
+/**
+ * POSTs to a Gemini model method and returns the parsed JSON.
+ * Errors never carry the key: a refused key is GeminiKeyRejected, anything else a plain message.
+ */
+export async function geminiPost(deps: {
   key: string
-  model: string
-  image: { bytes: Uint8Array; mimeType: string }
+  path: string
+  body: unknown
   fetch: Fetcher
-}): Promise<string | null> {
-  const { key, model, image, fetch } = deps
+  timeoutMs?: number
+}): Promise<unknown> {
+  const { key, path, body, fetch, timeoutMs = TIMEOUT_MS } = deps
   let response: Response
   try {
-    response = await fetch(`${BASE}/${model}:generateContent`, {
+    response = await fetch(`${BASE}/${path}`, {
       method: 'POST',
       headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: PROMPT },
-              {
-                inline_data: {
-                  mime_type: image.mimeType,
-                  data: Buffer.from(image.bytes).toString('base64')
-                }
-              }
-            ]
-          }
-        ]
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS)
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs)
     })
   } catch (error) {
     // Fetch errors can quote the request headers, and the queue stores error messages on disk.
@@ -60,11 +50,41 @@ export async function describeImage(deps: {
   }
   if (response.status === 401 || response.status === 403) throw new GeminiKeyRejected()
   if (!response.ok) {
-    const body = await response.text().catch(() => '')
-    if (response.status === 400 && body.includes('API_KEY_INVALID')) throw new GeminiKeyRejected()
+    const text = await response.text().catch(() => '')
+    if (response.status === 400 && text.includes('API_KEY_INVALID')) throw new GeminiKeyRejected()
     throw new Error(`Gemini HTTP ${response.status}`)
   }
-  const json = (await response.json()) as GenerateResponse
+  return response.json()
+}
+
+/** The description, or null when Gemini answers without text, as it does for a safety block. */
+export async function describeImage(deps: {
+  key: string
+  model: string
+  image: { bytes: Uint8Array; mimeType: string }
+  fetch: Fetcher
+}): Promise<string | null> {
+  const { key, model, image, fetch } = deps
+  const json = (await geminiPost({
+    key,
+    path: `${model}:generateContent`,
+    body: {
+      contents: [
+        {
+          parts: [
+            { text: PROMPT },
+            {
+              inline_data: {
+                mime_type: image.mimeType,
+                data: Buffer.from(image.bytes).toString('base64')
+              }
+            }
+          ]
+        }
+      ]
+    },
+    fetch
+  })) as GenerateResponse
   const text = (json.candidates?.[0]?.content?.parts ?? [])
     .map((part) => part.text ?? '')
     .join('')

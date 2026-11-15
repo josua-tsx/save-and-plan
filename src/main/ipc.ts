@@ -34,7 +34,7 @@ const MAX_PLAN_SAVES = 500
 interface IpcDeps {
   saves: SavesRepo
   plans: PlansRepo
-  search(query: string): string[]
+  search(query: string): Promise<string[]>
   mediaRoot: string
   queue: JobQueue
   shortcuts: ShortcutManager
@@ -76,7 +76,7 @@ export function registerIpc({
   }
 
   ipcMain.handle(CHANNELS.savesList, (): Save[] => saves.list())
-  ipcMain.handle(CHANNELS.savesSearch, (_event, query: unknown): string[] =>
+  ipcMain.handle(CHANNELS.savesSearch, async (_event, query: unknown): Promise<string[]> =>
     typeof query === 'string' && query.length <= MAX_QUERY ? search(query) : []
   )
   ipcMain.handle(CHANNELS.savesTakeHighlight, (): string | null => highlight.take())
@@ -90,6 +90,7 @@ export function registerIpc({
         note: String(input?.note ?? '')
       })
       if (result.ok && !result.duplicate) queue.enqueue(result.save.id)
+      if (result.ok && result.noteAdded) queue.enqueueFrom(result.save.id, 'understand')
       return afterSave(result)
     }
   )
@@ -101,6 +102,9 @@ export function registerIpc({
         { saves, mediaRoot, enqueue: (id) => queue.enqueue(id) },
         { image: input?.image, url: String(input?.url ?? ''), note: String(input?.note ?? '') }
       )
+      if (result.ok && result.noteAdded && !result.attached) {
+        queue.enqueueFrom(result.save.id, 'understand')
+      }
       return afterSave(result)
     }
   )
@@ -223,6 +227,11 @@ export function registerIpc({
       // eslint-disable-next-line preserve-caught-error -- the cause can quote the key
       throw new Error('Could not save the key')
     }
+    // Saves processed without a key get their description and embedding now.
+    const describe = new Set(saves.withoutDescription())
+    for (const id of describe) queue.enqueueFrom(id, 'describe')
+    for (const id of saves.withoutEmbedding()) if (!describe.has(id)) queue.enqueueFrom(id, 'embed')
+    mainWindow.send(CHANNELS.savesChanged, undefined)
     return { ok: true, state: keys.state() }
   })
   ipcMain.handle(CHANNELS.settingsClearGeminiKey, (event): GeminiKeyState => {

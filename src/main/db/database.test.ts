@@ -51,13 +51,13 @@ test('migration 3 marks unsummarized saves processing', () => {
   )
   insert.run('plain', null)
   insert.run('summarized', 'Already done.')
-  v2.close()
-  const db = openDatabase(file)
-  expect(db.pragma('user_version', { simple: true })).toBe(MIGRATIONS.length)
-  expect(db.prepare('SELECT id, status FROM saves ORDER BY id').all()).toEqual([
+  // Later migrations rerun every save, so this one is checked by itself.
+  v2.exec(MIGRATIONS[2])
+  expect(v2.prepare('SELECT id, status FROM saves ORDER BY id').all()).toEqual([
     { id: 'plain', status: 'processing' },
     { id: 'summarized', status: 'ready' }
   ])
+  v2.close()
 })
 
 test('migration 4 indexes existing saves', () => {
@@ -125,5 +125,22 @@ test('migration 7 adds reminded_day', () => {
   ).run()
   expect(db.prepare("SELECT reminded_day FROM plans WHERE id = 'p'").get()).toEqual({
     reminded_day: null
+  })
+})
+
+test('migration 8 adds embedded_hash and leaves saves alone', () => {
+  const file = tempFile()
+  const v7 = new Database(file)
+  for (const migration of MIGRATIONS.slice(0, 7)) v7.exec(migration)
+  v7.pragma('user_version = 7')
+  v7.prepare(
+    `INSERT INTO saves (id, kind, platform, note, summary, status, created_at, updated_at)
+     VALUES ('a', 'screenshot', 'other', '', 'Done.', 'ready', 'x', 'x')`
+  ).run()
+  v7.close()
+  const db = openDatabase(file)
+  expect(db.prepare('SELECT status, embedded_hash FROM saves').get()).toEqual({
+    status: 'ready',
+    embedded_hash: null
   })
 })

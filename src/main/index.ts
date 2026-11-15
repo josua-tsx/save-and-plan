@@ -18,6 +18,7 @@ import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
 import trayIconPath from '../../resources/trayTemplate.png?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
 import { createDescribeStep } from './ai/describe'
+import { createEmbedStep } from './ai/embed'
 import { createKeyStore } from './ai/keyStore'
 import { shouldOfferLogin, trayTemplate } from './appShell'
 import { createUnderstandStep } from './ai/understand'
@@ -32,6 +33,7 @@ import { registerIpc } from './ipc'
 import { createNavigation } from './navigation'
 import { createReminderScheduler, dueReminders, reminderText } from './reminders'
 import { createKeywordSearch } from './search/keyword'
+import { createSearch } from './search/semantic'
 import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
 import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
@@ -149,7 +151,8 @@ if (!app.requestSingleInstanceLock()) {
           saves,
           mediaRoot
         }),
-        understand: createUnderstandStep({ chat: model.chat, saves })
+        understand: createUnderstandStep({ chat: model.chat, saves }),
+        embed: createEmbedStep({ keys, fetch: globalThis.fetch, saves })
       },
       onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
     })
@@ -227,11 +230,17 @@ if (!app.requestSingleInstanceLock()) {
       }
     })
 
-    const keyword = createKeywordSearch(db)
+    const search = createSearch({
+      keyword: createKeywordSearch(db),
+      saves,
+      keys,
+      fetch: globalThis.fetch,
+      onTiming: logTiming ? (ms) => console.log(`search ranked in ${Math.round(ms)} ms`) : undefined
+    })
     registerIpc({
       saves,
       plans,
-      search: (query) => keyword.search(query),
+      search: (query) => search.search(query),
       mediaRoot,
       queue,
       shortcuts,
@@ -249,6 +258,8 @@ if (!app.requestSingleInstanceLock()) {
       }
     })
     queue.start()
+    // Embeddings that ran out of retries, for example on Gemini's rate limit, get another try.
+    if (keys.get()) for (const id of saves.withoutEmbedding()) queue.enqueueFrom(id, 'embed')
     shortcuts.start()
     reminders.start()
 
