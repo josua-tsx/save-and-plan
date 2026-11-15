@@ -26,6 +26,7 @@ import { createKeyStore } from './ai/keyStore'
 import { shouldOfferLogin, trayTemplate } from './appShell'
 import { createUnderstandStep } from './ai/understand'
 import { openDatabase } from './db/database'
+import { createFoldersRepo } from './db/folders'
 import { createPlansRepo } from './db/plans'
 import { createSavesRepo } from './db/saves'
 import { createSettingsStore } from './db/settings'
@@ -276,6 +277,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc({
       saves,
       plans,
+      folders: createFoldersRepo(db),
       arranger: createArranger({
         keys,
         fetch: globalThis.fetch,

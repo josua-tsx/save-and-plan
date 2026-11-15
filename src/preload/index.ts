@@ -48,6 +48,17 @@ const api: Api = {
     stopArrange: (planId) => ipcRenderer.send(CHANNELS.plansStopArrange, planId),
     undoArrange: (planId) => ipcRenderer.invoke(CHANNELS.plansUndoArrange, planId)
   },
+  folders: {
+    list: () => ipcRenderer.invoke(CHANNELS.foldersList),
+    create: (name) => ipcRenderer.invoke(CHANNELS.foldersCreate, name),
+    rename: (id, name) => ipcRenderer.invoke(CHANNELS.foldersRename, id, name),
+    add: (folderId, saveIds) => ipcRenderer.invoke(CHANNELS.foldersAdd, folderId, saveIds),
+    remove: (folderId, saveId) => ipcRenderer.invoke(CHANNELS.foldersRemove, folderId, saveId),
+    rowMenu: (id) => ipcRenderer.invoke(CHANNELS.foldersRowMenu, id),
+    pickMenu: (saveIds) => ipcRenderer.invoke(CHANNELS.foldersPickMenu, saveIds),
+    onNewRequested: (cb) => on<string[]>(CHANNELS.foldersNewRequested, cb),
+    onRenameRequested: (cb) => on<string>(CHANNELS.foldersRenameRequested, cb)
+  },
   shortcut: {
     get: () => ipcRenderer.invoke(CHANNELS.shortcutGet),
     set: (accelerator) => ipcRenderer.invoke(CHANNELS.shortcutSet, accelerator)

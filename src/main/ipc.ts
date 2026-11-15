@@ -8,6 +8,8 @@ import type {
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
+  Folder,
+  FolderNameResult,
   GeminiKeyState,
   SetGeminiKeyResult,
   PlanDays,
@@ -15,11 +17,12 @@ import type {
   ShortcutState,
   TodayView
 } from '@shared/types'
+import type { FoldersRepo } from './db/folders'
 import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
 import { MAX_INSTRUCTION, type Arranger } from './ai/arrange'
 import { KeyError, type KeyStore } from './ai/keyStore'
-import { deletePlanCopy, deleteSaveCopy, type ConfirmCopy } from './confirmCopy'
+import { deleteFolderCopy, deletePlanCopy, deleteSaveCopy, type ConfirmCopy } from './confirmCopy'
 import { deleteSave } from './library/deleteSave'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
@@ -27,7 +30,7 @@ import type { Navigation, NavigationTarget } from './navigation'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
 import { menuTemplate } from './planMenu'
-import { saveMenuTemplate } from './saveMenu'
+import { folderPickTemplate, folderRowTemplate, saveMenuTemplate } from './saveMenu'
 import { saveScreenshot } from './screenshots'
 import type { ShortcutManager } from './shortcut'
 import type { MainWindow } from './windows/mainWindow'
@@ -50,6 +53,7 @@ async function confirmDelete(window: BrowserWindow | null, copy: ConfirmCopy): P
 interface IpcDeps {
   saves: SavesRepo
   plans: PlansRepo
+  folders: FoldersRepo
   arranger: Arranger
   search(query: string): Promise<string[]>
   mediaRoot: string
@@ -69,6 +73,7 @@ const MAX_KEY = 512
 export function registerIpc({
   saves,
   plans,
+  folders,
   arranger,
   search,
   mediaRoot,
@@ -171,11 +176,25 @@ export function registerIpc({
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!save || !window) return Promise.resolve()
     const template = saveMenuTemplate(
-      { hasLink: save.url !== null && parseLink(save.url) !== null },
+      {
+        hasLink: save.url !== null && parseLink(save.url) !== null,
+        folders: folders.list().map((folder) => ({
+          id: folder.id,
+          name: folder.name,
+          checked: save.folderIds.includes(folder.id)
+        }))
+      },
       {
         openOriginal: () => void shell.openExternal(save.url!),
         edit: () => event.sender.send(CHANNELS.savesEditRequested, save.id),
-        remove: () => void removeSave(window, save)
+        remove: () => void removeSave(window, save),
+        toggleFolder: (folderId) =>
+          changed(
+            save.folderIds.includes(folderId)
+              ? folders.remove(folderId, save.id)
+              : folders.add(folderId, [save.id])
+          ),
+        newFolder: () => event.sender.send(CHANNELS.foldersNewRequested, [save.id])
       }
     )
     return new Promise((resolve) =>
@@ -313,6 +332,61 @@ export function registerIpc({
       }
     }
     const template = [{ label: 'Delete plan…', click: () => void deletePlan() }]
+    return new Promise((resolve) =>
+      Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
+    )
+  })
+
+  const named = (result: FolderNameResult): FolderNameResult => {
+    changed(result.ok)
+    return result
+  }
+  const savesIn = (folderId: string): number =>
+    saves.list().filter((save) => save.folderIds.includes(folderId)).length
+
+  ipcMain.handle(CHANNELS.foldersList, (): Folder[] => folders.list())
+  ipcMain.handle(CHANNELS.foldersCreate, (_event, name: unknown): FolderNameResult =>
+    named(folders.create(String(name ?? '')))
+  )
+  ipcMain.handle(CHANNELS.foldersRename, (_event, id: unknown, name: unknown): FolderNameResult =>
+    named(folders.rename(String(id), String(name ?? '')))
+  )
+  ipcMain.handle(CHANNELS.foldersAdd, (_event, folderId: unknown, saveIds: unknown): boolean => {
+    if (!Array.isArray(saveIds) || saveIds.length > MAX_PLAN_SAVES) return false
+    return changed(folders.add(String(folderId), saveIds.map(String)))
+  })
+  ipcMain.handle(CHANNELS.foldersRemove, (_event, folderId: unknown, saveId: unknown): boolean =>
+    changed(folders.remove(String(folderId), String(saveId)))
+  )
+
+  ipcMain.handle(CHANNELS.foldersRowMenu, (event, id: unknown): Promise<void> => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const folder = typeof id === 'string' ? folders.get(id) : null
+    if (!window || !folder) return Promise.resolve()
+    const remove = async (): Promise<void> => {
+      if (await confirmDelete(window, deleteFolderCopy(folder.name, savesIn(folder.id)))) {
+        changed(folders.delete(folder.id))
+      }
+    }
+    const template = folderRowTemplate({
+      rename: () => event.sender.send(CHANNELS.foldersRenameRequested, folder.id),
+      remove: () => void remove()
+    })
+    return new Promise((resolve) =>
+      Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
+    )
+  })
+
+  ipcMain.handle(CHANNELS.foldersPickMenu, (event, saveIds: unknown): Promise<void> => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window || !Array.isArray(saveIds) || saveIds.length > MAX_PLAN_SAVES) {
+      return Promise.resolve()
+    }
+    const ids = saveIds.map(String)
+    const template = folderPickTemplate(folders.list(), {
+      pick: (folderId) => changed(folders.add(folderId, ids)),
+      newFolder: () => event.sender.send(CHANNELS.foldersNewRequested, ids)
+    })
     return new Promise((resolve) =>
       Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
     )

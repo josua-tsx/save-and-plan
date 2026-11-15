@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { deletePlanCopy, deleteSaveCopy } from './confirmCopy'
+import { deleteFolderCopy, deletePlanCopy, deleteSaveCopy } from './confirmCopy'
 
 test('a save in no plan', () => {
   expect(deleteSaveCopy('Pasta night', [])).toEqual({
@@ -23,6 +23,14 @@ test('a save in plans lists them', () => {
 test('a long name is cut short', () => {
   const { message } = deleteSaveCopy('x'.repeat(100), [])
   expect(message).toBe(`Delete "${'x'.repeat(59)}…"?`)
+})
+
+test('a folder', () => {
+  expect(deleteFolderCopy('Recipes', 3)).toEqual({
+    message: 'Delete "Recipes"?',
+    detail: 'Its 3 saves stay in your library.'
+  })
+  expect(deleteFolderCopy('Recipes', 1).detail).toBe('Its 1 save stays in your library.')
 })
 
 test('a plan', () => {
