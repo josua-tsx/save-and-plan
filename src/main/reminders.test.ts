@@ -24,6 +24,7 @@ function save(title: string): Save {
     status: 'ready',
     done: false,
     planned: true,
+    folderIds: [],
     createdAt: 'x',
     updatedAt: 'x'
   }
