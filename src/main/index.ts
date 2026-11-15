@@ -6,6 +6,7 @@ import {
   nativeImage,
   Notification,
   powerMonitor,
+  safeStorage,
   Tray
 } from 'electron'
 import { join } from 'path'
@@ -16,6 +17,7 @@ import { localTime } from '@shared/times'
 import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
 import trayIconPath from '../../resources/trayTemplate.png?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
+import { createKeyStore } from './ai/keyStore'
 import { shouldOfferLogin, trayTemplate } from './appShell'
 import { createUnderstandStep } from './ai/understand'
 import { openDatabase } from './db/database'
@@ -36,6 +38,7 @@ import { createShortcutManager } from './shortcut'
 import { createReadTextStep, createTextReader } from './vision/readText'
 import { createMainWindow, type MainWindow } from './windows/mainWindow'
 import { createSaveWindow } from './windows/saveWindow'
+import { createSettingsWindow } from './windows/settingsWindow'
 
 // Development runs keep their own library, apart from the installed app's.
 app.setPath(
@@ -63,6 +66,15 @@ if (!app.requestSingleInstanceLock()) {
     const saves = createSavesRepo(db)
     const settings = createSettingsStore(db)
     const saveWindow = createSaveWindow()
+    const settingsWindow = createSettingsWindow()
+    const keys = createKeyStore({
+      settings,
+      encryption: {
+        available: () => safeStorage.isEncryptionAvailable(),
+        encrypt: (text) => safeStorage.encryptString(text),
+        decrypt: (bytes) => safeStorage.decryptString(bytes)
+      }
+    })
     // Started at login, the app waits in the menu bar.
     const showOnStart = !app.getLoginItemSettings().wasOpenedAtLogin
     const main = createMainWindow({ showOnStart })
@@ -203,6 +215,8 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow: main,
       highlight: createHighlightSlot(),
       navigation,
+      keys,
+      settingsWindow,
       onSaveWindowShown: () => {
         if (logTiming && pressedAt !== null) {
           console.log(`save window shown in ${Math.round(performance.now() - pressedAt)} ms`)

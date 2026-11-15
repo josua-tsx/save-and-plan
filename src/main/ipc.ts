@@ -6,6 +6,7 @@ import type {
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
+  GeminiKeyState,
   PlanDays,
   Save,
   ShortcutState,
@@ -13,6 +14,7 @@ import type {
 } from '@shared/types'
 import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
+import type { KeyStore } from './ai/keyStore'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
 import type { Navigation, NavigationTarget } from './navigation'
@@ -23,6 +25,7 @@ import { saveScreenshot } from './screenshots'
 import type { ShortcutManager } from './shortcut'
 import type { MainWindow } from './windows/mainWindow'
 import type { SaveWindow } from './windows/saveWindow'
+import type { SettingsWindow } from './windows/settingsWindow'
 
 const MAX_QUERY = 500
 const MAX_PLAN_SAVES = 500
@@ -38,8 +41,12 @@ interface IpcDeps {
   mainWindow: MainWindow
   highlight: HighlightSlot
   navigation: Navigation
+  keys: KeyStore
+  settingsWindow: SettingsWindow
   onSaveWindowShown(): void
 }
+
+const MAX_KEY = 512
 
 export function registerIpc({
   saves,
@@ -52,6 +59,8 @@ export function registerIpc({
   mainWindow,
   highlight,
   navigation,
+  keys,
+  settingsWindow,
   onSaveWindowShown
 }: IpcDeps): void {
   function afterSave(result: CreateSaveResult): CreateSaveResult {
@@ -192,6 +201,18 @@ export function registerIpc({
     return new Promise((resolve) =>
       Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
     )
+  })
+
+  ipcMain.on(CHANNELS.settingsOpen, () => settingsWindow.show())
+  ipcMain.handle(CHANNELS.settingsGeminiKeyState, (): GeminiKeyState => keys.state())
+  ipcMain.handle(CHANNELS.settingsSetGeminiKey, (_event, key: unknown): GeminiKeyState => {
+    if (typeof key !== 'string' || key.length > MAX_KEY) throw new Error('Invalid key')
+    keys.set(key)
+    return keys.state()
+  })
+  ipcMain.handle(CHANNELS.settingsClearGeminiKey, (): GeminiKeyState => {
+    keys.clear()
+    return keys.state()
   })
 
   ipcMain.handle(CHANNELS.shortcutGet, (): ShortcutState => shortcuts.get())

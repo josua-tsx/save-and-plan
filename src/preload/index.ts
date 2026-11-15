@@ -42,6 +42,12 @@ const api: Api = {
     get: () => ipcRenderer.invoke(CHANNELS.shortcutGet),
     set: (accelerator) => ipcRenderer.invoke(CHANNELS.shortcutSet, accelerator)
   },
+  settings: {
+    openWindow: () => ipcRenderer.send(CHANNELS.settingsOpen),
+    geminiKeyState: () => ipcRenderer.invoke(CHANNELS.settingsGeminiKeyState),
+    setGeminiKey: (key) => ipcRenderer.invoke(CHANNELS.settingsSetGeminiKey, key),
+    clearGeminiKey: () => ipcRenderer.invoke(CHANNELS.settingsClearGeminiKey)
+  },
   app: {
     takeNavigation: () => ipcRenderer.invoke(CHANNELS.appTakeNavigation),
     onNavigate: (cb) => on(CHANNELS.appNavigate, cb)

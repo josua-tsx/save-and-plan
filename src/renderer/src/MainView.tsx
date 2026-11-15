@@ -285,6 +285,14 @@ export function MainView(): React.JSX.Element {
               {row({ kind: 'week', planId: entry.plan.id }, entry.plan.name, 'calendar')}
             </Fragment>
           ))}
+          <button
+            type="button"
+            className="sidebar-row"
+            onClick={() => window.api.settings.openWindow()}
+          >
+            <Icon name="gear" />
+            <span className="sidebar-row-label">Settings</span>
+          </button>
         </div>
       </nav>
 
