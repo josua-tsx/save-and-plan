@@ -342,6 +342,12 @@ export function MainView(): React.JSX.Element {
     setView({ kind: 'library', platform: null })
   }
 
+  // A plan finished today keeps its row until tomorrow. Older ones are listed on Today.
+  const sidebarPlans = [
+    ...(today?.running.map((entry) => entry.plan) ?? []),
+    ...(today?.finished.filter((entry) => entry.finishDay === today.day).map((e) => e.plan) ?? [])
+  ].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+
   const leftToday = (today?.plans ?? [])
     .flatMap((entry) => entry.items)
     .filter((item) => !item.done).length
@@ -447,9 +453,9 @@ export function MainView(): React.JSX.Element {
             'checkmarkCircle',
             today?.plans.length ? leftLabel(leftToday) : undefined
           )}
-          {today?.running.map((entry) => (
-            <Fragment key={entry.plan.id}>
-              {row({ kind: 'week', planId: entry.plan.id }, entry.plan.name, 'calendar')}
+          {sidebarPlans.map((plan) => (
+            <Fragment key={plan.id}>
+              {row({ kind: 'week', planId: plan.id }, plan.name, 'calendar')}
             </Fragment>
           ))}
           <button
@@ -540,7 +546,13 @@ export function MainView(): React.JSX.Element {
               />
             )
           ) : view.kind === 'today' ? (
-            today && <TodayView today={today} onPlanThese={planThese} />
+            today && (
+              <TodayView
+                today={today}
+                onPlanThese={planThese}
+                onOpenPlan={(planId) => setView({ kind: 'week', planId })}
+              />
+            )
           ) : view.kind === 'week' ? (
             <WeekView
               key={view.planId}

@@ -75,7 +75,8 @@ const COLUMNS =
   'id, kind, url, platform, note, title, author, caption, duration_seconds, thumbnail_path, ' +
   'screenshot_path, extracted_text, image_description, summary, tags, status, ' +
   'EXISTS (SELECT 1 FROM plan_items p WHERE p.save_id = saves.id AND p.done = 1) AS done, ' +
-  'EXISTS (SELECT 1 FROM plan_items p WHERE p.save_id = saves.id) AS planned, ' +
+  'EXISTS (SELECT 1 FROM plan_items p WHERE p.save_id = saves.id AND EXISTS ' +
+  '(SELECT 1 FROM plan_items o WHERE o.plan_id = p.plan_id AND o.done = 0)) AS planned, ' +
   '(SELECT json_group_array(f.folder_id) FROM folder_saves f WHERE f.save_id = saves.id) ' +
   'AS folder_ids, created_at, updated_at'
 

@@ -74,11 +74,24 @@ export interface TodayPlan {
   items: TodayItem[]
 }
 
+/** A plan whose items are all done. Unchecking one makes it a running plan again. */
+export interface FinishedPlan {
+  plan: Plan
+  startDay: string
+  /** The local day of the last check. */
+  finishDay: string
+  saves: number
+  minutes: number
+  guessed: boolean
+}
+
 export interface TodayView {
   day: string
   plans: TodayPlan[]
   tomorrow: TodayItem[]
   running: { plan: Plan; left: number }[]
+  /** Every finished plan, oldest first. */
+  finished: FinishedPlan[]
 }
 
 export interface PlanDay {
@@ -90,6 +103,7 @@ export interface PlanDay {
 export interface PlanDays {
   plan: Plan
   days: PlanDay[]
+  finished: FinishedPlan | null
 }
 
 export interface Placement {

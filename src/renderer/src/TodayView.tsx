@@ -1,6 +1,8 @@
-import type { TodayItem, TodayPlan, TodayView as TodayData } from '@shared/types'
+import type { FinishedPlan, TodayItem, TodayPlan, TodayView as TodayData } from '@shared/types'
+import { dayLabel } from '@shared/days'
+import { Icon } from './Icon'
 import { mediaUrl, photoOf } from './lib/format'
-import { formatMinutes, progressLabel, rolledTag, saveName } from './lib/planCopy'
+import { finishedLine, formatMinutes, progressLabel, rolledTag, saveName } from './lib/planCopy'
 
 function longDate(day: string): string {
   const [y, m, d] = day.split('-').map(Number)
@@ -62,8 +64,16 @@ function Row({ item }: { item: TodayItem }): React.JSX.Element {
   )
 }
 
-export function BudgetBar({ today }: { today: TodayPlan }): React.JSX.Element {
-  const label = progressLabel(today)
+export function BudgetBar({
+  today,
+  finished
+}: {
+  today: TodayPlan
+  finished?: FinishedPlan
+}): React.JSX.Element {
+  const label = finished
+    ? { headline: 'Plan finished', detail: finishedLine(finished), fill: 1 }
+    : progressLabel(today)
   return (
     <div className="budget">
       <div className="budget-label">
@@ -80,11 +90,14 @@ export function BudgetBar({ today }: { today: TodayPlan }): React.JSX.Element {
 
 export function TodayView({
   today,
-  onPlanThese
+  onPlanThese,
+  onOpenPlan
 }: {
   today: TodayData
   onPlanThese(): void
+  onOpenPlan(planId: string): void
 }): React.JSX.Element {
+  const earlier = today.finished.filter((entry) => entry.finishDay < today.day)
   return (
     <div className="today">
       <p className="today-date">{longDate(today.day)}</p>
@@ -99,7 +112,10 @@ export function TodayView({
       ) : (
         today.plans.map((entry) => (
           <section className="today-plan" key={entry.plan.id}>
-            <BudgetBar today={entry} />
+            <BudgetBar
+              today={entry}
+              finished={today.finished.find((f) => f.plan.id === entry.plan.id)}
+            />
             <ul className="today-rows">
               {entry.items.map((item) => (
                 <Row key={item.id} item={item} />
@@ -107,6 +123,29 @@ export function TodayView({
             </ul>
           </section>
         ))
+      )}
+      {earlier.length > 0 && (
+        <section className="today-plan">
+          <h2 className="section-title">Finished plans</h2>
+          <ul className="today-rows">
+            {earlier.map((entry) => (
+              <li key={entry.plan.id}>
+                <button
+                  type="button"
+                  className="sidebar-row finished-row"
+                  onClick={() => onOpenPlan(entry.plan.id)}
+                >
+                  <Icon name="calendar" />
+                  <span className="sidebar-row-label">{entry.plan.name}</span>
+                  <span className="sidebar-count tabular">
+                    {entry.saves} {entry.saves === 1 ? 'save' : 'saves'} ·{' '}
+                    {dayLabel(entry.startDay)} to {dayLabel(entry.finishDay)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {today.tomorrow.length > 0 && (
         <section className="today-plan">

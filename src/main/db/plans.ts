@@ -10,6 +10,7 @@ import type {
   Plan,
   PlanDay,
   PlanDays,
+  FinishedPlan,
   TodayItem,
   TodayPlan,
   TodayView
@@ -133,6 +134,11 @@ export function createPlansRepo(
     `SELECT p.*, count(*) AS left FROM plans p JOIN plan_items i ON i.plan_id = p.id
      WHERE p.start_day <= ? AND i.done = 0
      GROUP BY p.id ORDER BY p.created_at, p.rowid`
+  )
+
+  const finishedRows = db.prepare<[], PlanRow & { last: string }>(
+    `SELECT p.*, max(i.done_at) AS last FROM plans p JOIN plan_items i ON i.plan_id = p.id
+     GROUP BY p.id HAVING min(i.done) = 1 ORDER BY p.created_at, p.rowid`
   )
 
   const itemById = db.prepare<[string], ItemRow>('SELECT * FROM plan_items WHERE id = ?')
@@ -314,6 +320,21 @@ export function createPlansRepo(
     return { id: row.id, save, done: row.done === 1, minutes, guessed, rolledFrom: row.rolled_from }
   }
 
+  function toFinished(row: PlanRow & { last: string }): FinishedPlan {
+    const items = planItems
+      .all(row.id)
+      .map(toItem)
+      .filter((item): item is TodayItem => item !== null)
+    return {
+      plan: toPlan(row),
+      startDay: row.start_day,
+      finishDay: localDay(new Date(row.last)),
+      saves: items.length,
+      minutes: items.reduce((sum, item) => sum + item.minutes, 0),
+      guessed: items.some((item) => item.guessed)
+    }
+  }
+
   function today(day: string): TodayView {
     rollForward(day)
     const byPlan = new Map<string, TodayPlan>()
@@ -341,7 +362,8 @@ export function createPlansRepo(
         .all(addDays(day, 1))
         .map(toItem)
         .filter((item): item is TodayItem => item !== null),
-      running: runningPlans.all(day).map((row) => ({ plan: toPlan(row), left: row.left }))
+      running: runningPlans.all(day).map((row) => ({ plan: toPlan(row), left: row.left })),
+      finished: finishedRows.all().map(toFinished)
     }
   }
 
@@ -364,7 +386,8 @@ export function createPlansRepo(
       const entry = toItem(item)
       if (entry) days[daysBetween(row.start_day, item.day)]?.items.push(entry)
     }
-    return { plan: toPlan(row), days }
+    const finished = finishedRows.all().find((entry) => entry.id === planId)
+    return { plan: toPlan(row), days, finished: finished ? toFinished(finished) : null }
   }
 
   return {

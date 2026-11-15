@@ -28,7 +28,7 @@ import type { PlanDay, PlanDays, Save, TodayItem } from '@shared/types'
 import { ArrangePill } from './ArrangePill'
 import { Icon } from './Icon'
 import { arrangingLabel } from './lib/arrange'
-import { dayTotalLabel, saveName, weekLabel } from './lib/planCopy'
+import { dayTotalLabel, finishedLine, saveName, weekLabel } from './lib/planCopy'
 import {
   applyAdd,
   applyMove,
@@ -362,6 +362,11 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
             <Icon name="ellipsis" />
           </button>
           <span className="toolbar-meta tabular">{weekLabel(shown, count)}</span>
+          {data.finished && (
+            <span className="toolbar-meta week-finished">
+              Plan finished · {finishedLine(data.finished)}
+            </span>
+          )}
           <label className="week-remind">
             <span className="toolbar-meta">Remind at</span>
             <input
@@ -414,13 +419,15 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
               />
             ))}
           </div>
-          <ArrangePill key={planId} planId={planId} onRunning={setArranging} />
+          {!data.finished && <ArrangePill key={planId} planId={planId} onRunning={setArranging} />}
         </div>
 
-        <Shelf
-          items={shelfItems}
-          status={arranging && arrangeDays.length ? arrangingLabel(arrangeDays) : null}
-        />
+        {!data.finished && (
+          <Shelf
+            items={shelfItems}
+            status={arranging && arrangeDays.length ? arrangingLabel(arrangeDays) : null}
+          />
+        )}
       </div>
       <DragOverlay dropAnimation={reduceMotion ? null : { duration: 200, easing: 'ease-out' }}>
         {active && (
