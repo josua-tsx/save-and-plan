@@ -217,7 +217,14 @@ try {
   for (let run = 1; run <= RUNS; run++) {
     const order = shuffled()
     const started = Date.now()
-    const { status, text, content } = await (GEMINI ? askGemini(order) : askApple(order))
+    let reply = await (GEMINI ? askGemini(order) : askApple(order))
+    // The free tier allows only a few requests a minute, so a 429 waits and tries again.
+    for (let wait = 0; GEMINI && reply.status === 429 && wait < 4; wait++) {
+      console.log(`  rate limited, waiting 30 s`)
+      await sleep(30_000)
+      reply = await askGemini(order)
+    }
+    const { status, text, content } = reply
     const ms = Date.now() - started
     if (status !== 200) {
       console.log(`\nRun ${run}: HTTP ${status} in ${ms} ms: ${text.slice(0, 300)}`)
