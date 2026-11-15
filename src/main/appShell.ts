@@ -12,6 +12,7 @@ export interface TrayState {
 export interface TrayActions {
   open(): void
   saveLink(): void
+  exportLibrary(): void
   openToday(): void
   toggleLogin(): void
   quit(): void
@@ -31,6 +32,7 @@ export function trayTemplate(state: TrayState, act: TrayActions): MenuItemConstr
   return [
     { label: 'Open Save and Plan', click: act.open },
     { label: 'Save a link…', click: act.saveLink },
+    { label: 'Export library…', click: act.exportLibrary },
     { type: 'separator' },
     ...today,
     {

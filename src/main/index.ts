@@ -1,12 +1,14 @@
 import {
   app,
   clipboard,
+  dialog,
   globalShortcut,
   Menu,
   nativeImage,
   Notification,
   powerMonitor,
   safeStorage,
+  shell,
   Tray
 } from 'electron'
 import { join } from 'path'
@@ -33,6 +35,7 @@ import { createExtractStep } from './extract/step'
 import { registerIpc } from './ipc'
 import { createNavigation } from './navigation'
 import { createReminderScheduler, dueReminders, reminderText } from './reminders'
+import { exportLibrary } from './library/export'
 import { createKeywordSearch } from './search/keyword'
 import { createSearch } from './search/semantic'
 import { createJobQueue } from './jobs/queue'
@@ -167,6 +170,37 @@ if (!app.requestSingleInstanceLock()) {
       main.send(CHANNELS.appNavigate, 'today')
     }
 
+    let exporting = false
+    async function exportFromMenu(): Promise<void> {
+      if (exporting) return
+      exporting = true
+      try {
+        // The app is often running from the menu bar alone, behind other apps.
+        app.focus({ steal: true })
+        const picked = await dialog.showOpenDialog({
+          title: 'Export library',
+          buttonLabel: 'Export',
+          properties: ['openDirectory', 'createDirectory']
+        })
+        if (picked.canceled || !picked.filePaths[0]) return
+        const folder = await exportLibrary({
+          db,
+          mediaRoot,
+          destination: picked.filePaths[0],
+          now: new Date()
+        })
+        shell.showItemInFolder(folder)
+      } catch (error) {
+        await dialog.showMessageBox({
+          type: 'warning',
+          message: "Couldn't export the library.",
+          detail: error instanceof Error ? error.message : String(error)
+        })
+      } finally {
+        exporting = false
+      }
+    }
+
     const trayIcon = nativeImage.createFromPath(trayIconPath)
     trayIcon.setTemplateImage(true)
     tray = new Tray(trayIcon)
@@ -186,6 +220,7 @@ if (!app.requestSingleInstanceLock()) {
           {
             open: () => main.show(),
             saveLink: () => saveWindow.open(null),
+            exportLibrary: () => void exportFromMenu(),
             openToday,
             toggleLogin: () =>
               app.setLoginItemSettings({ openAtLogin: !app.getLoginItemSettings().openAtLogin }),
