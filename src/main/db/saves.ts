@@ -40,6 +40,10 @@ export interface SavesRepo {
   withoutDescription(): string[]
   list(): Save[]
   get(id: string): Save | null
+  /** Trims both. An empty title goes back to the extracted one. Null when the save is gone. */
+  edit(id: string, change: { title?: string; note?: string }): Save | null
+  /** Removes the save, its plan items, and its jobs. Returns its image paths, or null if gone. */
+  delete(id: string): string[] | null
 }
 
 interface SaveRow {
@@ -131,7 +135,8 @@ export function createSavesRepo(
   )
   const extraction = db.prepare(
     `UPDATE saves SET
-       title = coalesce(@title, title),
+       title = CASE WHEN title_edited = 1 THEN title ELSE coalesce(@title, title) END,
+       extracted_title = coalesce(@title, extracted_title),
        author = coalesce(@author, author),
        caption = coalesce(@caption, caption),
        duration_seconds = coalesce(@durationSeconds, duration_seconds),
@@ -143,6 +148,13 @@ export function createSavesRepo(
        updated_at = @at
      WHERE id = @id`
   )
+  const typedTitle = db.prepare(
+    'UPDATE saves SET title = ?, title_edited = 1, updated_at = ? WHERE id = ?'
+  )
+  const untypedTitle = db.prepare(
+    'UPDATE saves SET title = extracted_title, title_edited = 0, updated_at = ? WHERE id = ?'
+  )
+  const remove = db.prepare('DELETE FROM saves WHERE id = ?')
   const status = db.prepare('UPDATE saves SET status = ?, updated_at = ? WHERE id = ?')
   const embedding = db.prepare('UPDATE saves SET embedding = ?, embedded_hash = ? WHERE id = ?')
   const hashOf = db.prepare<[string], { embedded_hash: string | null }>(
@@ -208,8 +220,29 @@ export function createSavesRepo(
     }
   }
 
+  const edit = db.transaction((id: string, change: { title?: string; note?: string }) => {
+    if (!byId.get(id)) return null
+    const at = now().toISOString()
+    if (change.title !== undefined) {
+      const title = change.title.trim()
+      if (title) typedTitle.run(title, at, id)
+      else untypedTitle.run(at, id)
+    }
+    if (change.note !== undefined) setNote.run(change.note.trim(), at, id)
+    return get(id)
+  })
+
+  const deleteSave = db.transaction((id: string): string[] | null => {
+    const row = byId.get(id)
+    if (!row) return null
+    remove.run(id)
+    return [row.screenshot_path, row.thumbnail_path].filter((path): path is string => !!path)
+  })
+
   return {
     get,
+    edit,
+    delete: deleteSave,
     list: () => all.all().map(toSave),
     createLink({ url, note }) {
       const link = parseLink(url)

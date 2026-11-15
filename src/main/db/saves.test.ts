@@ -1,12 +1,15 @@
+import type Database from 'better-sqlite3'
 import { beforeEach, expect, test } from 'vitest'
 import { openDatabase } from './database'
 import { createSavesRepo, type SavesRepo } from './saves'
 
+let db: Database.Database
 let repo: SavesRepo
 let clock: number
 beforeEach(() => {
   clock = Date.parse('2026-11-14T09:00:00.000Z')
-  repo = createSavesRepo(openDatabase(':memory:'), () => new Date(clock++))
+  db = openDatabase(':memory:')
+  repo = createSavesRepo(db, () => new Date(clock++))
 })
 
 test('a duplicate that fills an empty note says so', () => {
@@ -231,4 +234,85 @@ test('createScreenshot rejects an invalid link', () => {
     repo.createScreenshot({ url: 'not a link', note: '', screenshotPath: 'screenshots/x.png' })
   ).toEqual({ ok: false, error: 'invalid_url' })
   expect(repo.list()).toEqual([])
+})
+
+function linkId(url = 'https://example.com/a', note = ''): string {
+  const r = repo.createLink({ url, note })
+  if (!r.ok) throw new Error('expected ok')
+  return r.save.id
+}
+
+const matches = (word: string): unknown[] =>
+  db.prepare('SELECT rowid FROM saves_fts WHERE saves_fts MATCH ?').all(word)
+
+test('a typed title survives extraction', () => {
+  const id = linkId()
+  repo.applyExtraction(id, { title: 'Fetched' })
+  expect(repo.edit(id, { title: '  Mine  ' })?.title).toBe('Mine')
+  repo.applyExtraction(id, { title: 'Fetched again' })
+  expect(repo.get(id)?.title).toBe('Mine')
+})
+
+test('clearing the typed title brings back the extracted one', () => {
+  const id = linkId()
+  repo.applyExtraction(id, { title: 'Fetched' })
+  repo.edit(id, { title: 'Mine' })
+  repo.applyExtraction(id, { title: 'Fetched again' })
+  expect(repo.edit(id, { title: ' ' })?.title).toBe('Fetched again')
+  repo.applyExtraction(id, { title: 'Third' })
+  expect(repo.get(id)?.title).toBe('Third')
+})
+
+test('clearing a typed title with nothing extracted leaves no title', () => {
+  const id = linkId()
+  repo.edit(id, { title: 'Mine' })
+  expect(repo.edit(id, { title: '' })?.title).toBeNull()
+})
+
+test('editing the note trims it and leaves the title alone', () => {
+  const id = linkId()
+  repo.applyExtraction(id, { title: 'Fetched' })
+  expect(repo.edit(id, { note: ' grandma adobo \n' })).toMatchObject({
+    note: 'grandma adobo',
+    title: 'Fetched'
+  })
+})
+
+test('editing finds the new title by keyword', () => {
+  const id = linkId()
+  repo.applyExtraction(id, { title: 'Fetched' })
+  repo.edit(id, { title: 'Sinigang recipe' })
+  expect(matches('sinigang')).toHaveLength(1)
+  expect(matches('fetched')).toHaveLength(0)
+})
+
+test('edit and delete refuse an unknown save', () => {
+  expect(repo.edit('nope', { title: 'x' })).toBeNull()
+  expect(repo.delete('nope')).toBeNull()
+})
+
+test('delete removes the save from its plans and returns its images', () => {
+  const shot = repo.createScreenshot({
+    url: 'https://example.com/a',
+    note: 'adobo',
+    screenshotPath: 'screenshots/a.png'
+  })
+  if (!shot.ok) throw new Error('expected ok')
+  const id = shot.save.id
+  repo.applyExtraction(id, { thumbnailPath: `thumbnails/${id}.jpg` })
+  db.prepare(
+    `INSERT INTO plans (id, name, start_day, end_day, created_at, updated_at)
+     VALUES ('p', 'Week', '2026-11-15', '2026-11-21', 'x', 'x')`
+  ).run()
+  db.prepare(
+    `INSERT INTO plan_items (id, plan_id, save_id, day, position) VALUES ('i', 'p', ?, '2026-11-15', 0)`
+  ).run(id)
+  expect(repo.delete(id)?.sort()).toEqual(['screenshots/a.png', `thumbnails/${id}.jpg`])
+  expect(repo.get(id)).toBeNull()
+  expect(db.prepare('SELECT count(*) AS n FROM plan_items').get()).toEqual({ n: 0 })
+  expect(matches('adobo')).toHaveLength(0)
+  expect(repo.createLink({ url: 'https://example.com/a', note: '' })).toMatchObject({
+    ok: true,
+    duplicate: false
+  })
 })
