@@ -45,6 +45,7 @@ function todayPlan(dailyMinutes: number | null, items: [number, boolean][]): Tod
       startDay: '2026-11-13',
       endDay: '2026-11-19',
       dailyMinutes,
+      reminderTime: '09:00',
       createdAt: 'x'
     },
     dayNumber: 3,

@@ -130,6 +130,7 @@ export function registerIpc({
         startDay: String(input?.startDay ?? ''),
         endDay: String(input?.endDay ?? ''),
         dailyMinutes: minutes === null || minutes === undefined ? null : Number(minutes),
+        reminderTime: String(input?.reminderTime ?? '09:00'),
         saveIds: saveIds.map(String)
       })
       if (result.ok) mainWindow.send(CHANNELS.savesChanged, undefined)

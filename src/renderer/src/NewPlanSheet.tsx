@@ -75,6 +75,7 @@ export function NewPlanSheet({ saves, onClose, onCreated }: Props): React.JSX.El
         startDay,
         endDay,
         dailyMinutes: budget,
+        reminderTime: '09:00',
         saveIds: saves.map((save) => save.id)
       })
       if (result.ok) onCreated()

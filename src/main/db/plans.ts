@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 import { addDays, daysBetween, localDay } from '@shared/days'
 import { itemMinutes, spreadByCount, spreadByTime } from '@shared/spread'
+import { isTime } from '@shared/times'
 import type {
   CreatePlanInput,
   CreatePlanResult,
@@ -33,6 +34,10 @@ export interface PlansRepo {
   add(planId: string, saveId: string, day: string, index: number, today: string): boolean
   remove(itemId: string): boolean
   planOf(itemId: string): string | null
+  /** Clears today's shown mark when the new time is still ahead, so it fires today. */
+  setReminder(planId: string, time: string, nowTime: string): boolean
+  markReminded(planId: string, today: string): void
+  reminderRows(): { plan: Plan; remindedDay: string | null }[]
 }
 
 interface PlanRow {
@@ -41,6 +46,8 @@ interface PlanRow {
   start_day: string
   end_day: string
   daily_minutes: number | null
+  reminder_time: string
+  reminded_day: string | null
   created_at: string
 }
 
@@ -63,6 +70,7 @@ function toPlan(row: PlanRow): Plan {
     startDay: row.start_day,
     endDay: row.end_day,
     dailyMinutes: row.daily_minutes,
+    reminderTime: row.reminder_time,
     createdAt: row.created_at
   }
 }
@@ -71,6 +79,7 @@ function valid(input: CreatePlanInput, today: string): boolean {
   const name = input.name.trim()
   if (!name || name.length > MAX_NAME) return false
   if (!isDay(input.startDay) || !isDay(input.endDay)) return false
+  if (!isTime(input.reminderTime)) return false
   if (input.startDay < today) return false
   const span = daysBetween(input.startDay, input.endDay)
   if (span < 0 || span >= MAX_DAYS) return false
@@ -86,8 +95,9 @@ export function createPlansRepo(
   now: () => Date = () => new Date()
 ): PlansRepo {
   const insertPlan = db.prepare(
-    `INSERT INTO plans (id, name, start_day, end_day, daily_minutes, created_at, updated_at)
-     VALUES (@id, @name, @startDay, @endDay, @dailyMinutes, @at, @at)`
+    `INSERT INTO plans
+       (id, name, start_day, end_day, daily_minutes, reminder_time, created_at, updated_at)
+     VALUES (@id, @name, @startDay, @endDay, @dailyMinutes, @reminderTime, @at, @at)`
   )
   const insertItem = db.prepare(
     'INSERT INTO plan_items (id, plan_id, save_id, day, position) VALUES (?, ?, ?, ?, ?)'
@@ -181,6 +191,14 @@ export function createPlansRepo(
     return true
   })
 
+  const allPlans = db.prepare<[], PlanRow>('SELECT * FROM plans ORDER BY created_at, rowid')
+  const setTime = db.prepare(
+    `UPDATE plans SET reminder_time = ?, updated_at = ?,
+       reminded_day = CASE WHEN ? THEN NULL ELSE reminded_day END
+     WHERE id = ?`
+  )
+  const setReminded = db.prepare('UPDATE plans SET reminded_day = ? WHERE id = ?')
+
   function create(input: CreatePlanInput): CreatePlanResult {
     if (!valid(input, localDay(now()))) return { ok: false, error: 'invalid' }
     const ids = [...new Set(input.saveIds)]
@@ -205,6 +223,7 @@ export function createPlansRepo(
       startDay: input.startDay,
       endDay: lastDay,
       dailyMinutes: input.dailyMinutes,
+      reminderTime: input.reminderTime,
       createdAt: now().toISOString()
     }
     try {
@@ -307,6 +326,16 @@ export function createPlansRepo(
     add,
     remove,
     planOf: (itemId) => itemById.get(itemId)?.plan_id ?? null,
+    setReminder(planId, time, nowTime) {
+      if (!isTime(time)) return false
+      const ahead = time > nowTime ? 1 : 0
+      return setTime.run(time, now().toISOString(), ahead, planId).changes > 0
+    },
+    markReminded(planId, today) {
+      setReminded.run(today, planId)
+    },
+    reminderRows: () =>
+      allPlans.all().map((row) => ({ plan: toPlan(row), remindedDay: row.reminded_day })),
     setDone(itemId, done) {
       setItemDone.run(done ? 1 : 0, done ? now().toISOString() : null, itemId)
     },

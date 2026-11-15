@@ -116,3 +116,14 @@ test('migration 6 adds plans', () => {
     reminder_time: '09:00'
   })
 })
+
+test('migration 7 adds reminded_day', () => {
+  const db = openDatabase(tempFile())
+  db.prepare(
+    `INSERT INTO plans (id, name, start_day, end_day, created_at, updated_at)
+     VALUES ('p', 'Week', '2026-11-15', '2026-11-21', 'x', 'x')`
+  ).run()
+  expect(db.prepare("SELECT reminded_day FROM plans WHERE id = 'p'").get()).toEqual({
+    reminded_day: null
+  })
+})
