@@ -1,12 +1,13 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { openDatabase } from '../db/database'
 import { createSavesRepo, type SavesRepo } from '../db/saves'
+import type { Step } from '../jobs/queue'
 import { createExtractStep } from './step'
 import { fakeResponse } from './testing'
-import type { Extraction, Extractor, Fetcher } from './types'
+import type { Extraction, Extractor, Fetcher, PageRenderer } from './types'
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0])
 
@@ -143,4 +144,69 @@ test('uses the instagram extractor for instagram saves', async () => {
   await step(linkSave('https://www.instagram.com/reels/abc/'))
   expect(instagram).toHaveBeenCalledOnce()
   expect(generic).not.toHaveBeenCalled()
+})
+
+describe('the rendered-page fallback', () => {
+  const page = (html: string, screenshot: Uint8Array | null = JPEG): PageRenderer =>
+    vi.fn(async (url: string) => ({ html, finalUrl: url, screenshot }))
+  const stepWith = (generic: Extractor, render: PageRenderer, fetch = imageFetch): Step =>
+    createExtractStep({
+      fetch,
+      saves,
+      mediaRoot,
+      render,
+      extractors: { youtube: returning({}), instagram: returning({}), generic }
+    })
+
+  test('a page with an image is not rendered', async () => {
+    const render = page('')
+    const step = stepWith(returning({ title: 'T', imageUrl: 'https://example.com/a.jpg' }), render)
+    await step(linkSave('https://example.com/'))
+    expect(render).not.toHaveBeenCalled()
+  })
+
+  test('a blocked page uses the rendered tags and image', async () => {
+    const render = page(
+      '<meta property="og:title" content="Shot"><meta property="og:image" content="/shot.jpg">'
+    )
+    const save = linkSave('https://dribbble.com/shots/1')
+    expect(await stepWith(returning({}), render)(save)).toBe('done')
+    expect(imageFetch).toHaveBeenCalledWith('https://dribbble.com/shot.jpg', expect.anything())
+    expect(saves.get(save.id)).toMatchObject({
+      title: 'Shot',
+      thumbnailPath: `thumbnails/${save.id}.jpg`
+    })
+  })
+
+  test('a page with no image gets its screenshot, and keeps the fetched title', async () => {
+    const render = page('<title>Rendered</title>')
+    const save = linkSave('https://example.com/')
+    expect(await stepWith(returning({ title: 'Fetched' }), render)(save)).toBe('done')
+    expect(saves.get(save.id)).toMatchObject({
+      title: 'Fetched',
+      thumbnailPath: `thumbnails/${save.id}.jpg`
+    })
+  })
+
+  test('a failed render keeps the fetched fields', async () => {
+    const render: PageRenderer = vi.fn(async () => null)
+    const save = linkSave('https://example.com/')
+    expect(await stepWith(returning({ title: 'Fetched' }), render)(save)).toBe('done')
+    expect(saves.get(save.id)).toMatchObject({ title: 'Fetched', thumbnailPath: null })
+  })
+
+  test('youtube, instagram, and screenshot saves are never rendered', async () => {
+    const render = page('')
+    const step = stepWith(returning({}), render)
+    await step(linkSave('https://www.youtube.com/watch?v=abc'))
+    await step(linkSave('https://www.instagram.com/reel/abc/'))
+    const shot = saves.createScreenshot({
+      url: 'https://example.com/x',
+      note: '',
+      screenshotPath: 'screenshots/a.png'
+    })
+    if (!shot.ok) throw new Error('could not save')
+    await step(shot.save)
+    expect(render).not.toHaveBeenCalled()
+  })
 })

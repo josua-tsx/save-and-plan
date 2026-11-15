@@ -71,8 +71,12 @@ export async function extractPreview(
   const finalUrl = response.url || url
   if (isLoginPage(finalUrl)) return {}
   if (!(response.headers.get('content-type') ?? '').includes('html')) return {}
+  return previewFromHtml(await readTextCapped(response, MAX_PAGE_BYTES), finalUrl)
+}
 
-  const { tags, title: titleTag } = parseMeta(await readTextCapped(response, MAX_PAGE_BYTES))
+/** The preview fields in a page's HTML. Relative image URLs resolve against `finalUrl`. */
+export function previewFromHtml(html: string, finalUrl: string): Extraction {
+  const { tags, title: titleTag } = parseMeta(html)
   let title = clean(tags.get('og:title') ?? tags.get('twitter:title') ?? titleTag, MAX_TITLE)
   let caption = clean(
     tags.get('og:description') ?? tags.get('twitter:description') ?? tags.get('description'),

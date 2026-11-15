@@ -75,6 +75,13 @@ export async function downloadImage(
   }
 }
 
+/** Saves image bytes the app made itself, such as a page screenshot, as a save's thumbnail. */
+export function writeThumbnail(bytes: Uint8Array, root: string, name: string): string | null {
+  if (bytes.length > MAX_THUMBNAIL_BYTES) return null
+  const type = sniffImageType(bytes)
+  return type ? writeMedia(root, 'thumbnails', `${name}.${type}`, bytes) : null
+}
+
 export function writeScreenshot(bytes: Uint8Array, root: string): string | null {
   if (bytes.length > MAX_SCREENSHOT_BYTES) return null
   const type = sniffImageType(bytes)

@@ -6,6 +6,7 @@ import { openDatabase } from './db/database'
 import { createSavesRepo } from './db/saves'
 import { createSettingsStore } from './db/settings'
 import { createHighlightSlot } from './highlight'
+import { renderPage } from './extract/render'
 import { createExtractStep } from './extract/step'
 import { registerIpc } from './ipc'
 import { createJobQueue } from './jobs/queue'
@@ -64,7 +65,14 @@ if (!app.requestSingleInstanceLock()) {
     const queue = createJobQueue({
       db,
       saves,
-      steps: { extract: createExtractStep({ fetch: globalThis.fetch, saves, mediaRoot }) },
+      steps: {
+        extract: createExtractStep({
+          fetch: globalThis.fetch,
+          saves,
+          mediaRoot,
+          render: renderPage
+        })
+      },
       onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
     })
 

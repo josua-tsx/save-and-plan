@@ -9,7 +9,8 @@ import {
   downloadImage,
   resolveMediaPath,
   sniffImageType,
-  writeScreenshot
+  writeScreenshot,
+  writeThumbnail
 } from './files'
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])
@@ -86,6 +87,12 @@ test('a failed download gives null', async () => {
     throw new TypeError('fetch failed')
   }
   expect(await downloadImage('https://x.test/a.png', offline, root, 'a')).toBeNull()
+})
+
+test('writes page screenshot bytes as the save thumbnail', () => {
+  expect(writeThumbnail(JPEG, root, 'save1')).toBe('thumbnails/save1.jpg')
+  expect(new Uint8Array(readFileSync(join(root, 'thumbnails/save1.jpg')))).toEqual(JPEG)
+  expect(writeThumbnail(SVG, root, 'save2')).toBeNull()
 })
 
 test('writes a screenshot with a uuid name', () => {

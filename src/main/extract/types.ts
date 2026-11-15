@@ -13,3 +13,13 @@ export interface Extraction {
  * Throws when it may work later (offline, timeout, rate limit, server error).
  */
 export type Extractor = (url: string, fetch: Fetcher) => Promise<Extraction>
+
+export interface RenderedPage {
+  html: string
+  finalUrl: string
+  /** A JPEG of the top of the page, or null when capturing failed. */
+  screenshot: Uint8Array | null
+}
+
+/** Loads a page in a real browser. Resolves null when it fails or times out; never throws. */
+export type PageRenderer = (url: string) => Promise<RenderedPage | null>
