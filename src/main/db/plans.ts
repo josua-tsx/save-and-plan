@@ -32,6 +32,7 @@ export interface PlansRepo {
   move(itemId: string, day: string, index: number, today: string): boolean
   add(planId: string, saveId: string, day: string, index: number, today: string): boolean
   remove(itemId: string): boolean
+  planOf(itemId: string): string | null
 }
 
 interface PlanRow {
@@ -305,6 +306,7 @@ export function createPlansRepo(
     move,
     add,
     remove,
+    planOf: (itemId) => itemById.get(itemId)?.plan_id ?? null,
     setDone(itemId, done) {
       setItemDone.run(done ? 1 : 0, done ? now().toISOString() : null, itemId)
     },

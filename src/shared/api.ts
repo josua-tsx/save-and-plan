@@ -2,6 +2,7 @@ import type {
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
+  PlanDays,
   Platform,
   Save,
   ShortcutState,
@@ -47,6 +48,14 @@ export interface Api {
     today(): Promise<TodayView>
     create(input: CreatePlanInput): Promise<CreatePlanResult>
     setDone(itemId: string, done: boolean): Promise<void>
+    /** The whole plan, day by day. Null when the plan no longer exists. */
+    get(planId: string): Promise<PlanDays | null>
+    /** False when refused: a done item, a past day, or past the 60-day limit. */
+    move(itemId: string, day: string, index: number): Promise<boolean>
+    add(planId: string, saveId: string, day: string, index: number): Promise<boolean>
+    remove(itemId: string): Promise<boolean>
+    /** Shows the card's native menu and applies the choice. Resolves when the menu closes. */
+    itemMenu(itemId: string): Promise<void>
   }
   shortcut: {
     get(): Promise<ShortcutState>
@@ -60,6 +69,11 @@ export const CHANNELS = {
   plansToday: 'plans:today',
   plansCreate: 'plans:create',
   plansSetDone: 'plans:setDone',
+  plansGet: 'plans:get',
+  plansMove: 'plans:move',
+  plansAdd: 'plans:add',
+  plansRemove: 'plans:remove',
+  plansItemMenu: 'plans:itemMenu',
   savesCreateLink: 'saves:createLink',
   savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',

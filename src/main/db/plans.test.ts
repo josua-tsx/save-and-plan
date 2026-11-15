@@ -347,6 +347,13 @@ describe('week editing', () => {
     expect(items(id)).toHaveLength(1)
   })
 
+  it('planOf names the item plan', () => {
+    const [a] = addSaves(1)
+    const id = plan([a])
+    expect(plans.planOf(itemOf(a))).toBe(id)
+    expect(plans.planOf('nope')).toBeNull()
+  })
+
   it('remove takes the item out', () => {
     const [a, b, c] = addSaves(3)
     const id = plan([a, b, c], { endDay: TODAY })
