@@ -551,7 +551,7 @@ Run: `npm run typecheck && npm test` — Expected: no errors, all pass.
 Run: `npm run dev`
 
 1. Save a YouTube link. Within 30 seconds it shows its real title, channel, thumbnail, and length.
-2. Save the Instagram reel link. It ends partial and keeps the link and note.
+2. Save the Instagram reel link. Within 30 seconds it shows the reel's picture, caption, and author. A private or deleted post ends partial and keeps the link and note.
 3. Turn Wi-Fi off, save two links, and quit right away with ⌘Q. Turn Wi-Fi on and start the app. Both finish processing without being touched.
 4. Drag a screenshot in. It appears in the list with its image.
 

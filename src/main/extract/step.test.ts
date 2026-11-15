@@ -33,7 +33,7 @@ test('uses the youtube extractor for youtube saves', async () => {
     fetch: imageFetch,
     saves,
     mediaRoot,
-    extractors: { youtube, generic }
+    extractors: { youtube, instagram: generic, generic }
   })
   await step(linkSave('https://www.youtube.com/watch?v=abc'))
   expect(youtube).toHaveBeenCalledOnce()
@@ -46,7 +46,7 @@ test('stores fields and the thumbnail', async () => {
     fetch: imageFetch,
     saves,
     mediaRoot,
-    extractors: { youtube: returning({}), generic }
+    extractors: { youtube: returning({}), instagram: returning({}), generic }
   })
   const save = linkSave('https://www.pinterest.com/pin/1/')
   expect(await step(save)).toBe('done')
@@ -60,7 +60,11 @@ test('nothing found is empty', async () => {
     fetch: imageFetch,
     saves,
     mediaRoot,
-    extractors: { youtube: returning({}), generic: returning({ author: 'only an author' }) }
+    extractors: {
+      youtube: returning({}),
+      instagram: returning({}),
+      generic: returning({ author: 'only an author' })
+    }
   })
   expect(await step(linkSave('https://www.instagram.com/p/x/'))).toBe('empty')
 })
@@ -70,7 +74,7 @@ test('a screenshot save with nothing found is done', async () => {
     fetch: imageFetch,
     saves,
     mediaRoot,
-    extractors: { youtube: returning({}), generic: returning({}) }
+    extractors: { youtube: returning({}), instagram: returning({}), generic: returning({}) }
   })
   const result = saves.createScreenshot({
     url: 'https://www.instagram.com/p/x/',
@@ -88,7 +92,7 @@ test('a save without a link is done and makes no request', async () => {
     fetch,
     saves,
     mediaRoot,
-    extractors: { youtube: generic, generic }
+    extractors: { youtube: generic, instagram: generic, generic }
   })
   const result = saves.createScreenshot({ url: '', note: '', screenshotPath: 'screenshots/a.png' })
   if (!result.ok) throw new Error('could not save')
@@ -105,7 +109,7 @@ test('an extractor throw propagates', async () => {
     fetch: imageFetch,
     saves,
     mediaRoot,
-    extractors: { youtube: generic, generic }
+    extractors: { youtube: generic, instagram: generic, generic }
   })
   await expect(step(linkSave('https://example.com/'))).rejects.toThrow('HTTP 503')
 })
@@ -118,10 +122,25 @@ test('a failed image download still keeps the text fields', async () => {
     mediaRoot,
     extractors: {
       youtube: returning({}),
+      instagram: returning({}),
       generic: returning({ title: 'Page', imageUrl: 'https://example.com/a.jpg' })
     }
   })
   const save = linkSave('https://example.com/')
   expect(await step(save)).toBe('done')
   expect(saves.get(save.id)).toMatchObject({ title: 'Page', thumbnailPath: null })
+})
+
+test('uses the instagram extractor for instagram saves', async () => {
+  const instagram = returning({ caption: 'Reel' })
+  const generic = returning({})
+  const step = createExtractStep({
+    fetch: imageFetch,
+    saves,
+    mediaRoot,
+    extractors: { youtube: generic, instagram, generic }
+  })
+  await step(linkSave('https://www.instagram.com/reels/abc/'))
+  expect(instagram).toHaveBeenCalledOnce()
+  expect(generic).not.toHaveBeenCalled()
 })

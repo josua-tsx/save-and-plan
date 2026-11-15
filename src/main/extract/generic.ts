@@ -1,5 +1,5 @@
 import { readTextCapped, parseMeta } from './meta'
-import type { Extraction, Extractor } from './types'
+import type { Extraction, Extractor, Fetcher } from './types'
 
 // Gate A: Facebook and TikTok send preview tags only to a crawler like this one.
 export const PREVIEW_USER_AGENT = 'Twitterbot/1.0'
@@ -53,9 +53,17 @@ function isLoginPage(finalUrl: string): boolean {
   }
 }
 
-export const extractGeneric: Extractor = async (url, fetch) => {
+export const extractGeneric: Extractor = (url, fetch) =>
+  extractPreview(url, fetch, PREVIEW_USER_AGENT)
+
+/** Reads a page's preview tags, fetched as the crawler named by `userAgent`. */
+export async function extractPreview(
+  url: string,
+  fetch: Fetcher,
+  userAgent: string
+): Promise<Extraction> {
   const response = await fetch(url, {
-    headers: { 'User-Agent': PREVIEW_USER_AGENT, 'Accept-Language': 'en-US,en;q=0.8' },
+    headers: { 'User-Agent': userAgent, 'Accept-Language': 'en-US,en;q=0.8' },
     redirect: 'follow',
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
   })
