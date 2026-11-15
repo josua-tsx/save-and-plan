@@ -277,7 +277,7 @@ What this decides:
 - After restarting the Mac, the app is running in the menu bar.
 - A reminder due while the Mac slept shows once after waking.
 
-**Phase 6 result, 2026-11-15:** checked in the signed installed app. A reminder set a few minutes ahead showed a notification with the window closed, and clicking it opened Today. The Dock icon went away when the window closed, and the menu bar menu worked. Changing the time in the week view re-armed the reminder for the same day. macOS hides banners while the window is in front, so the check needs the window closed. Notifications need a signed app, so an unsigned dev run shows nothing. Not yet checked: start at login after a restart, a reminder missed during sleep, and idle memory under 300 MB.
+**Phase 6 result, 2026-11-15:** checked in the signed installed app. A reminder set a few minutes ahead showed a notification with the window closed, and clicking it opened Today. The Dock icon went away when the window closed, and the menu bar menu worked. Changing the time in the week view re-armed the reminder for the same day. macOS hides banners while the window is in front, so the check needs the window closed. Notifications need a signed app, so an unsigned dev run shows nothing. Idle memory with the window closed, in the menu bar, was 153 MB across four processes (`ps` resident size). Not yet checked: start at login after a restart, and a reminder missed during sleep.
 
 ### Phase 7: arrange plans with AI
 
