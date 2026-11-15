@@ -6,12 +6,14 @@ import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
 import { parseLink } from './links/parseLink'
+import { saveScreenshot } from './screenshots'
 import type { ShortcutManager } from './shortcut'
 import type { MainWindow } from './windows/mainWindow'
 import type { SaveWindow } from './windows/saveWindow'
 
 interface IpcDeps {
   saves: SavesRepo
+  mediaRoot: string
   queue: JobQueue
   shortcuts: ShortcutManager
   saveWindow: SaveWindow
@@ -22,6 +24,7 @@ interface IpcDeps {
 
 export function registerIpc({
   saves,
+  mediaRoot,
   queue,
   shortcuts,
   saveWindow,
@@ -29,6 +32,17 @@ export function registerIpc({
   highlight,
   onSaveWindowShown
 }: IpcDeps): void {
+  function afterSave(result: CreateSaveResult): CreateSaveResult {
+    if (!result.ok) return result
+    saveWindow.hide()
+    if (result.duplicate) {
+      highlight.set(result.save.id)
+      mainWindow.show()
+    }
+    mainWindow.send(CHANNELS.savesChanged, undefined)
+    return result
+  }
+
   ipcMain.handle(CHANNELS.savesList, (): Save[] => saves.list())
   ipcMain.handle(CHANNELS.savesTakeHighlight, (): string | null => highlight.take())
 
@@ -39,16 +53,19 @@ export function registerIpc({
         url: String(input?.url ?? ''),
         note: String(input?.note ?? '')
       })
-      if (!result.ok) return result
-      saveWindow.hide()
-      if (result.duplicate) {
-        highlight.set(result.save.id)
-        mainWindow.show()
-      } else {
-        queue.enqueue(result.save.id)
-      }
-      mainWindow.send(CHANNELS.savesChanged, undefined)
-      return result
+      if (result.ok && !result.duplicate) queue.enqueue(result.save.id)
+      return afterSave(result)
+    }
+  )
+
+  ipcMain.handle(
+    CHANNELS.savesCreateScreenshot,
+    (_event, input: { image: unknown; url: string; note: string }): CreateSaveResult => {
+      const result = saveScreenshot(
+        { saves, mediaRoot, enqueue: (id) => queue.enqueue(id) },
+        { image: input?.image, url: String(input?.url ?? ''), note: String(input?.note ?? '') }
+      )
+      return afterSave(result)
     }
   )
 
@@ -71,6 +88,9 @@ export function registerIpc({
     return true
   })
   ipcMain.on(CHANNELS.saveWindowOpenBlank, () => saveWindow.open(null))
+  ipcMain.on(CHANNELS.saveWindowOpenWithImage, (_event, image: unknown) => {
+    if (image instanceof Uint8Array) saveWindow.open(null, image)
+  })
   ipcMain.on(CHANNELS.saveWindowClose, () => saveWindow.hide())
   ipcMain.on(CHANNELS.saveWindowShown, () => onSaveWindowShown())
 

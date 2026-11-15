@@ -5,6 +5,12 @@ export interface Api {
   saves: {
     list(): Promise<Save[]>
     createLink(input: { url: string; note: string }): Promise<CreateSaveResult>
+    /** Saves an image, with the post's link when given. A known link gets the image attached. */
+    createScreenshot(input: {
+      image: Uint8Array
+      url: string
+      note: string
+    }): Promise<CreateSaveResult>
     openOriginal(id: string): Promise<void>
     /** Starts the save's processing over, as a partial card's Retry does. */
     retry(id: string): Promise<void>
@@ -14,8 +20,12 @@ export interface Api {
     takeHighlight(): Promise<string | null>
   }
   saveWindow: {
-    onOpen(cb: (p: { url: string | null; platform: Platform | null }) => void): () => void
+    onOpen(
+      cb: (p: { url: string | null; platform: Platform | null; image: Uint8Array | null }) => void
+    ): () => void
     openWith(text: string): Promise<boolean>
+    /** Opens the save window with an image attached, as dropping a screenshot does. */
+    openWithImage(image: Uint8Array): void
     /** Opens the save window with an empty link field, as the sidebar's "Save a link" does. */
     openBlank(): void
     close(): void
@@ -30,6 +40,7 @@ export interface Api {
 export const CHANNELS = {
   savesList: 'saves:list',
   savesCreateLink: 'saves:createLink',
+  savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',
   savesRetry: 'saves:retry',
   savesChanged: 'saves:changed',
@@ -37,6 +48,7 @@ export const CHANNELS = {
   saveWindowOpen: 'saveWindow:open',
   saveWindowOpenWith: 'saveWindow:openWith',
   saveWindowOpenBlank: 'saveWindow:openBlank',
+  saveWindowOpenWithImage: 'saveWindow:openWithImage',
   saveWindowClose: 'saveWindow:close',
   saveWindowShown: 'saveWindow:shown',
   shortcutGet: 'shortcut:get',

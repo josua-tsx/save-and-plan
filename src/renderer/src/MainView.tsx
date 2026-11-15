@@ -64,6 +64,31 @@ export function MainView(): React.JSX.Element {
     return () => window.removeEventListener('paste', onPaste)
   }, [])
 
+  // Dropping one image file anywhere opens the save window with it attached.
+  useEffect(() => {
+    const isImageDrag = (event: DragEvent): boolean => {
+      const items = [...(event.dataTransfer?.items ?? [])]
+      return items.length === 1 && items[0].kind === 'file' && items[0].type.startsWith('image/')
+    }
+    function onDragOver(event: DragEvent): void {
+      if (isImageDrag(event)) event.preventDefault()
+    }
+    function onDrop(event: DragEvent): void {
+      event.preventDefault()
+      if (!isImageDrag(event)) return
+      const file = event.dataTransfer?.files[0]
+      void file
+        ?.arrayBuffer()
+        .then((bytes) => window.api.saveWindow.openWithImage(new Uint8Array(bytes)))
+    }
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('drop', onDrop)
+    }
+  }, [])
+
   const sources = useMemo(() => groupBySource(saves ?? []), [saves])
   const accelerator = shortcut?.accelerator ?? DEFAULT_ACCELERATOR
   const shown =

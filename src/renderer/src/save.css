@@ -21,6 +21,14 @@
   flex: none;
 }
 
+.save-image {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-xs);
+  object-fit: cover;
+}
+
 .save-url {
   flex: 1;
   min-width: 0;

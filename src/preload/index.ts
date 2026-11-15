@@ -11,6 +11,7 @@ const api: Api = {
   saves: {
     list: () => ipcRenderer.invoke(CHANNELS.savesList),
     createLink: (input) => ipcRenderer.invoke(CHANNELS.savesCreateLink, input),
+    createScreenshot: (input) => ipcRenderer.invoke(CHANNELS.savesCreateScreenshot, input),
     openOriginal: (id) => ipcRenderer.invoke(CHANNELS.savesOpenOriginal, id),
     retry: (id) => ipcRenderer.invoke(CHANNELS.savesRetry, id),
     onChanged: (cb) => on<void>(CHANNELS.savesChanged, () => cb()),
@@ -20,6 +21,7 @@ const api: Api = {
     onOpen: (cb) => on(CHANNELS.saveWindowOpen, cb),
     openWith: (text) => ipcRenderer.invoke(CHANNELS.saveWindowOpenWith, text),
     openBlank: () => ipcRenderer.send(CHANNELS.saveWindowOpenBlank),
+    openWithImage: (image) => ipcRenderer.send(CHANNELS.saveWindowOpenWithImage, image),
     close: () => ipcRenderer.send(CHANNELS.saveWindowClose),
     shown: () => ipcRenderer.send(CHANNELS.saveWindowShown)
   },

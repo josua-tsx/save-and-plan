@@ -70,6 +70,7 @@ if (!app.requestSingleInstanceLock()) {
 
     registerIpc({
       saves,
+      mediaRoot,
       queue,
       shortcuts,
       saveWindow,
