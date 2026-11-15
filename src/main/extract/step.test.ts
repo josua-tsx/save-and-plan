@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -54,6 +54,27 @@ test('stores fields and the thumbnail', async () => {
   const stored = saves.get(save.id)!
   expect(stored.title).toBe('Pin')
   expect(stored.thumbnailPath).toBe(`thumbnails/${save.id}.jpg`)
+})
+
+test('a save deleted during extraction leaves no thumbnail', async () => {
+  const save = linkSave('https://www.pinterest.com/pin/2/')
+  const deletingFetch: Fetcher = vi.fn(async () => {
+    saves.delete(save.id)
+    return fakeResponse(JPEG, { contentType: 'image/jpeg' })
+  })
+  const step = createExtractStep({
+    fetch: deletingFetch,
+    saves,
+    mediaRoot,
+    extractors: {
+      youtube: returning({}),
+      instagram: returning({}),
+      generic: returning({ title: 'Pin', imageUrl: 'https://i.pinimg.com/a.jpg' })
+    }
+  })
+  expect(await step(save)).toBe('done')
+  expect(deletingFetch).toHaveBeenCalledOnce()
+  expect(existsSync(join(mediaRoot, `thumbnails/${save.id}.jpg`))).toBe(false)
 })
 
 test('nothing found is empty', async () => {
