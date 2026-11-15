@@ -10,6 +10,7 @@ import { cardClick, toggle } from './lib/selection'
 import { itemMinutes } from '@shared/spread'
 import { LibraryToolbar, SearchField } from './LibraryToolbar'
 import { SaveCard } from './SaveCard'
+import { NewPlanSheet } from './NewPlanSheet'
 import { SelectionBar } from './SelectionBar'
 import { ShortcutBanner } from './ShortcutBanner'
 import './library.css'
@@ -30,6 +31,7 @@ export function MainView(): React.JSX.Element {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('any')
   const [selected, setSelected] = useState<string[]>([])
+  const [planning, setPlanning] = useState(false)
   const [ranked, setRanked] = useState<{ query: string; ids: string[] } | null>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
 
@@ -105,11 +107,11 @@ export function MainView(): React.JSX.Element {
     function onKeyDown(event: KeyboardEvent): void {
       const target = event.target
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
-      if (event.key === 'Escape') setSelected([])
+      if (event.key === 'Escape' && !planning) setSelected([])
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [planning])
 
   // Reruns when the list changes, so a save whose text just arrived can match.
   useEffect(() => {
@@ -291,7 +293,17 @@ export function MainView(): React.JSX.Element {
             minutes={pickedLength.reduce((sum, item) => sum + item.minutes, 0)}
             guessed={pickedLength.some((item) => item.guessed)}
             onDeselect={() => setSelected([])}
-            onPlan={() => undefined}
+            onPlan={() => setPlanning(true)}
+          />
+        )}
+        {planning && picked.length > 0 && (
+          <NewPlanSheet
+            saves={picked}
+            onClose={() => setPlanning(false)}
+            onCreated={() => {
+              setPlanning(false)
+              setSelected([])
+            }}
           />
         )}
       </main>

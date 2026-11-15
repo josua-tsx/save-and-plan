@@ -694,3 +694,179 @@ img.sidebar-thumb {
     animation: none;
   }
 }
+
+/* New Plan sheet */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 64px;
+  background: var(--scrim);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 600px;
+  max-height: calc(100vh - 96px);
+  padding: 24px;
+  border-radius: var(--r-xl);
+  background: var(--bg);
+  box-shadow: var(--shadow-sheet);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.form-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.form-label {
+  flex: 0 0 80px;
+  padding-top: 5px;
+  text-align: right;
+  font-size: 13px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.form-field-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-error {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.text-field {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--control);
+  font-size: 13px;
+}
+
+.text-field:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.minutes-field {
+  width: 64px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--r-control);
+  background: var(--fill);
+}
+
+.segment {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: calc(var(--r-xs) + 1px);
+  background: none;
+  font-size: 13px;
+}
+
+.segment[aria-checked='true'] {
+  background: var(--control);
+  box-shadow: var(--shadow-selected);
+  font-weight: 500;
+}
+
+.preview {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow-y: auto;
+}
+
+.preview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+}
+
+.preview-row + .preview-row {
+  border-top: 1px solid var(--line);
+}
+
+.preview-day {
+  flex: 0 0 48px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.preview-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-sm);
+  background: var(--tile);
+  object-fit: cover;
+}
+
+.preview-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.preview-bar {
+  flex: 0 0 80px;
+  height: 8px;
+  border-radius: var(--r-xs);
+  background: var(--track);
+  overflow: hidden;
+}
+
+.preview-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.preview-minutes {
+  flex: 0 0 90px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.sheet-note {
+  font-size: 12px;
+  color: var(--label2);
+}
+
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
