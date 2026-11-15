@@ -67,7 +67,13 @@ if (!app.requestSingleInstanceLock()) {
     const showOnStart = !app.getLoginItemSettings().wasOpenedAtLogin
     const main = createMainWindow({ showOnStart })
     mainWindow = main
-    main.onClosed(() => app.dock?.hide())
+    let quitting = false
+    app.on('before-quit', () => {
+      quitting = true
+    })
+    main.onClosed(() => {
+      if (!quitting) app.dock?.hide()
+    })
     main.onShown(() => void app.dock?.show())
     if (!showOnStart) app.dock?.hide()
     if (shouldOfferLogin(settings, app.isPackaged)) app.setLoginItemSettings({ openAtLogin: true })
@@ -159,15 +165,20 @@ if (!app.requestSingleInstanceLock()) {
         const now = new Date()
         const today = plans.today(localDay(now))
         for (const block of dueReminders(plans.reminderRows(), today, localTime(now))) {
-          const notification = new Notification(reminderText(block))
-          shown.add(notification)
-          notification.on('click', () => {
-            shown.delete(notification)
-            openToday()
-          })
-          notification.on('close', () => shown.delete(notification))
-          notification.show()
+          // Marked first, so a notification that throws is not retried every minute.
           plans.markReminded(block.plan.id, today.day)
+          try {
+            const notification = new Notification(reminderText(block))
+            shown.add(notification)
+            notification.on('click', () => {
+              shown.delete(notification)
+              openToday()
+            })
+            notification.on('close', () => shown.delete(notification))
+            notification.show()
+          } catch (error) {
+            console.error('reminder failed', error)
+          }
         }
       },
       every(ms, fn) {
