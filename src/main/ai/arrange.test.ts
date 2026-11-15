@@ -1,6 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlanDays, Save, TodayItem } from '@shared/types'
-import { arrangeable, buildArrangeRequest, parseArrangement } from './arrange'
+import { openDatabase } from '../db/database'
+import { createPlansRepo, type PlansRepo } from '../db/plans'
+import { createSavesRepo } from '../db/saves'
+import type { Fetcher } from '../extract/types'
+import {
+  arrangeable,
+  buildArrangeRequest,
+  createArranger,
+  parseArrangement,
+  type Arranger
+} from './arrange'
+import type { KeyStore } from './keyStore'
 
 function save(overrides: Partial<Save> = {}): Save {
   return {
@@ -134,5 +145,152 @@ describe('parseArrangement', () => {
     expect(parseArrangement('{"i1":"2026-11-16","i2":"2026-11-30"}', request)).toBeNull()
     expect(parseArrangement('not json', request)).toBeNull()
     expect(parseArrangement('["2026-11-16"]', request)).toBeNull()
+  })
+})
+
+describe('createArranger', () => {
+  const TODAY = '2026-11-15'
+  let plans: PlansRepo
+  let planId: string
+  let rejected: boolean
+
+  const keyStore = (key: string | null): KeyStore => ({
+    get: () => key,
+    set: () => {},
+    clear: () => {},
+    markRejected: () => {
+      rejected = true
+    },
+    state: () => ({ set: key !== null, rejected })
+  })
+  const reply = (status: number, text?: string): Fetcher =>
+    vi.fn<Fetcher>(
+      async () =>
+        new Response(
+          JSON.stringify(
+            text === undefined
+              ? { error: {} }
+              : { candidates: [{ content: { parts: [{ text }] } }] }
+          ),
+          { status }
+        )
+    )
+  const arranger = (fetch: Fetcher, key: string | null = 'k'): Arranger =>
+    createArranger({ keys: keyStore(key), fetch, plans, today: () => TODAY })
+
+  function makePlan(count: number): string {
+    const db = openDatabase(':memory:')
+    const saves = createSavesRepo(db)
+    plans = createPlansRepo(db, saves, () => new Date(2026, 10, 15, 9))
+    const saveIds = Array.from({ length: count }, (_, i) => {
+      const r = saves.createLink({ url: `https://example.com/${i}`, note: '' })
+      if (!r.ok) throw new Error('save failed')
+      return r.save.id
+    })
+    const r = plans.create({
+      name: 'Week',
+      startDay: TODAY,
+      endDay: '2026-11-17',
+      dailyMinutes: null,
+      reminderTime: '09:00',
+      saveIds
+    })
+    if (!r.ok) throw new Error('plan failed')
+    return r.plan.id
+  }
+
+  beforeEach(() => {
+    rejected = false
+    planId = makePlan(2)
+  })
+
+  it("arranges the plan from Gemini's answer", async () => {
+    const [a, b] = plans.placements(planId)
+    const fetch = reply(200, '{"i1":"2026-11-17","i2":"2026-11-17"}')
+    expect(await arranger(fetch).arrange(planId, 'put them on Tuesday')).toEqual({ ok: true })
+    expect(plans.placements(planId)).toEqual([
+      { itemId: a.itemId, day: '2026-11-17' },
+      { itemId: b.itemId, day: '2026-11-17' }
+    ])
+  })
+
+  it('no key is no_key and makes no request', async () => {
+    const fetch = reply(200, '{}')
+    expect(await arranger(fetch, null).arrange(planId, 'go')).toEqual({
+      ok: false,
+      error: 'no_key'
+    })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('a 429 is busy and changes nothing', async () => {
+    const before = plans.placements(planId)
+    expect(await arranger(reply(429)).arrange(planId, 'go')).toEqual({
+      ok: false,
+      error: 'busy'
+    })
+    expect(plans.placements(planId)).toEqual(before)
+  })
+
+  it('a rejected key is key_rejected and marks the store', async () => {
+    expect(await arranger(reply(403)).arrange(planId, 'go')).toEqual({
+      ok: false,
+      error: 'key_rejected'
+    })
+    expect(rejected).toBe(true)
+  })
+
+  it('an answer missing an item is invalid and changes nothing', async () => {
+    const before = plans.placements(planId)
+    expect(await arranger(reply(200, '{"i1":"2026-11-17"}')).arrange(planId, 'go')).toEqual({
+      ok: false,
+      error: 'invalid'
+    })
+    expect(plans.placements(planId)).toEqual(before)
+  })
+
+  it('an empty or long instruction is invalid', async () => {
+    const fetch = reply(200, '{}')
+    const a = arranger(fetch)
+    expect(await a.arrange(planId, '   ')).toEqual({ ok: false, error: 'invalid' })
+    expect(await a.arrange(planId, 'x'.repeat(301))).toEqual({ ok: false, error: 'invalid' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('stop leaves the plan alone', async () => {
+    const before = plans.placements(planId)
+    const fetch: Fetcher = (_url, init) =>
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+      )
+    const a = arranger(fetch)
+    const pending = a.arrange(planId, 'go')
+    a.stop(planId)
+    expect(await pending).toEqual({ ok: false, error: 'stopped' })
+    expect(plans.placements(planId)).toEqual(before)
+  })
+
+  it('undo puts every item back', async () => {
+    const before = plans.get(planId, TODAY)
+    const a = arranger(reply(200, '{"i1":"2026-11-17","i2":"2026-11-17"}'))
+    expect(a.undo(planId)).toBe(false)
+    await a.arrange(planId, 'go')
+    expect(a.undo(planId)).toBe(true)
+    expect(plans.get(planId, TODAY)).toEqual(before)
+    expect(a.undo(planId)).toBe(false)
+  })
+
+  it('a one-item plan is nothing to arrange', async () => {
+    planId = makePlan(1)
+    const fetch = reply(200, '{}')
+    expect(await arranger(fetch).arrange(planId, 'go')).toEqual({
+      ok: false,
+      error: 'nothing'
+    })
+    expect(await arranger(fetch).arrange('missing', 'go')).toEqual({
+      ok: false,
+      error: 'nothing'
+    })
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

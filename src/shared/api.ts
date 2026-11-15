@@ -1,4 +1,5 @@
 import type {
+  ArrangeResult,
   CreatePlanInput,
   CreatePlanResult,
   CreateSaveResult,
@@ -60,6 +61,11 @@ export interface Api {
     setReminder(planId: string, time: string): Promise<boolean>
     /** Shows the card's native menu and applies the choice. Resolves when the menu closes. */
     itemMenu(itemId: string): Promise<void>
+    /** Asks Gemini to move the plan's unfinished items to days that fit the instruction. */
+    arrange(planId: string, instruction: string): Promise<ArrangeResult>
+    stopArrange(planId: string): void
+    /** Puts back the last arrangement. False when there is none or it no longer applies. */
+    undoArrange(planId: string): Promise<boolean>
   }
   shortcut: {
     get(): Promise<ShortcutState>
@@ -91,6 +97,9 @@ export const CHANNELS = {
   plansRemove: 'plans:remove',
   plansItemMenu: 'plans:itemMenu',
   plansSetReminder: 'plans:setReminder',
+  plansArrange: 'plans:arrange',
+  plansStopArrange: 'plans:stopArrange',
+  plansUndoArrange: 'plans:undoArrange',
   savesCreateLink: 'saves:createLink',
   savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',

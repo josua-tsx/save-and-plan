@@ -1,7 +1,11 @@
 import { addDays, weekdayShort } from '@shared/days'
 import { saveName } from '@shared/names'
 import { itemMinutes } from '@shared/spread'
-import type { Placement, PlanDays, TodayItem } from '@shared/types'
+import type { ArrangeResult, Placement, PlanDays, TodayItem } from '@shared/types'
+import type { PlansRepo } from '../db/plans'
+import type { Fetcher } from '../extract/types'
+import { GEMINI_ARRANGE_MODEL, GeminiKeyRejected, GeminiRateLimited, generateJson } from './gemini'
+import type { KeyStore } from './keyStore'
 
 export interface ArrangeRequest {
   system: string
@@ -85,4 +89,91 @@ export function parseArrangement(content: string, request: ArrangeRequest): Plac
     placements.push({ itemId, day })
   }
   return placements
+}
+
+export const MAX_INSTRUCTION = 300
+const MAX_ITEMS = 100
+
+export interface Arranger {
+  arrange(planId: string, instruction: string): Promise<ArrangeResult>
+  /** Cancels a running arrange for the plan. The plan stays as it was. */
+  stop(planId: string): void
+  /** Puts back the plan's last arrangement. False when there is none to undo. */
+  undo(planId: string): boolean
+}
+
+export function createArranger(deps: {
+  keys: KeyStore
+  fetch: Fetcher
+  plans: PlansRepo
+  today: () => string
+}): Arranger {
+  const { keys, fetch, plans, today } = deps
+  const running = new Map<string, AbortController>()
+  const snapshots = new Map<string, Placement[]>()
+
+  function stop(planId: string): void {
+    running.get(planId)?.abort()
+    running.delete(planId)
+  }
+
+  async function arrange(planId: string, instruction: string): Promise<ArrangeResult> {
+    const text = instruction.trim()
+    if (!text || text.length > MAX_INSTRUCTION) return { ok: false, error: 'invalid' }
+    const plan = plans.get(planId, today())
+    if (!plan) return { ok: false, error: 'nothing' }
+    const { items, days } = arrangeable(plan, today())
+    if (items.length < 2 || days.length < 2) return { ok: false, error: 'nothing' }
+    if (items.length > MAX_ITEMS) return { ok: false, error: 'too_many' }
+    const key = keys.get()
+    if (!key) return { ok: false, error: 'no_key' }
+
+    stop(planId)
+    const controller = new AbortController()
+    running.set(planId, controller)
+    const snapshot = plans.placements(planId)
+    const request = buildArrangeRequest(items, days, text)
+    try {
+      const answer = await generateJson({
+        key,
+        model: GEMINI_ARRANGE_MODEL,
+        system: request.system,
+        user: request.user,
+        schema: request.schema,
+        fetch,
+        signal: controller.signal
+      })
+      if (controller.signal.aborted) return { ok: false, error: 'stopped' }
+      const placements = answer === null ? null : parseArrangement(answer, request)
+      if (!placements || !plans.arrange(planId, placements, today())) {
+        return { ok: false, error: 'invalid' }
+      }
+      snapshots.set(planId, snapshot)
+      return { ok: true }
+    } catch (error) {
+      if (controller.signal.aborted) return { ok: false, error: 'stopped' }
+      if (error instanceof GeminiKeyRejected) {
+        keys.markRejected()
+        return { ok: false, error: 'key_rejected' }
+      }
+      if (error instanceof GeminiRateLimited) return { ok: false, error: 'busy' }
+      return { ok: false, error: 'offline' }
+    } finally {
+      if (running.get(planId) === controller) running.delete(planId)
+    }
+  }
+
+  function undo(planId: string): boolean {
+    const snapshot = snapshots.get(planId)
+    if (!snapshot) return false
+    snapshots.delete(planId)
+    const open = new Set(plans.placements(planId).map((p) => p.itemId))
+    return plans.arrange(
+      planId,
+      snapshot.filter((p) => open.has(p.itemId)),
+      today()
+    )
+  }
+
+  return { arrange, stop, undo }
 }
