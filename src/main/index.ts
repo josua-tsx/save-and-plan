@@ -1,12 +1,17 @@
 import { app, clipboard, globalShortcut } from 'electron'
 import { join } from 'path'
 import { optimizer } from '@electron-toolkit/utils'
+import { CHANNELS } from '@shared/api'
 import { openDatabase } from './db/database'
 import { createSavesRepo } from './db/saves'
 import { createSettingsStore } from './db/settings'
 import { createHighlightSlot } from './highlight'
+import { renderPage } from './extract/render'
+import { createExtractStep } from './extract/step'
 import { registerIpc } from './ipc'
+import { createJobQueue } from './jobs/queue'
 import { extractUrl } from './links/extractUrl'
+import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
 import { createShortcutManager } from './shortcut'
 import { createMainWindow, type MainWindow } from './windows/mainWindow'
 import { createSaveWindow } from './windows/saveWindow'
@@ -16,6 +21,8 @@ app.setPath(
   'userData',
   join(app.getPath('appData'), app.isPackaged ? 'Save and Plan' : 'save-and-plan-dev')
 )
+
+registerMediaScheme()
 
 let mainWindow: MainWindow | null = null
 
@@ -27,7 +34,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 
-    const db = openDatabase(join(app.getPath('userData'), 'library.db'))
+    const mediaRoot = app.getPath('userData')
+    handleMediaProtocol(mediaRoot)
+    const db = openDatabase(join(mediaRoot, 'library.db'))
     const saves = createSavesRepo(db)
     const settings = createSettingsStore(db)
     const saveWindow = createSaveWindow()
@@ -53,8 +62,24 @@ if (!app.requestSingleInstanceLock()) {
       }
     )
 
+    const queue = createJobQueue({
+      db,
+      saves,
+      steps: {
+        extract: createExtractStep({
+          fetch: globalThis.fetch,
+          saves,
+          mediaRoot,
+          render: renderPage
+        })
+      },
+      onSaveChanged: () => main.send(CHANNELS.savesChanged, undefined)
+    })
+
     registerIpc({
       saves,
+      mediaRoot,
+      queue,
       shortcuts,
       saveWindow,
       mainWindow: main,
@@ -66,11 +91,13 @@ if (!app.requestSingleInstanceLock()) {
         pressedAt = null
       }
     })
+    queue.start()
     shortcuts.start()
 
     app.on('activate', () => main.show())
     app.on('will-quit', () => {
       globalShortcut.unregisterAll()
+      queue.stop()
       db.close()
     })
   })

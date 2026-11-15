@@ -3,7 +3,8 @@ import type { Platform, Save, ShortcutState } from '@shared/types'
 import { HomeView } from './HomeView'
 import { Icon, type IconName } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
-import { PLATFORM_LABELS, groupBySource } from './lib/format'
+import { PLATFORM_LABELS, groupBySource, mediaUrl, photoOf } from './lib/format'
+import { singleImage } from './lib/images'
 import { SaveCard } from './SaveCard'
 import { ShortcutBanner } from './ShortcutBanner'
 import './library.css'
@@ -51,17 +52,43 @@ export function MainView(): React.JSX.Element {
     return () => clearTimeout(timer)
   }, [notice])
 
-  // FR-3: pasting a link anywhere in the window opens the save window with it filled in.
+  // FR-3 and FR-4: pasting a link or an image anywhere opens the save window with it.
   useEffect(() => {
     async function onPaste(event: ClipboardEvent): Promise<void> {
       const target = event.target
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      const image = singleImage(event.clipboardData?.files ?? [])
+      if (image) {
+        window.api.saveWindow.openWithImage(new Uint8Array(await image.arrayBuffer()))
+        return
+      }
       const text = event.clipboardData?.getData('text/plain') ?? ''
       const opened = await window.api.saveWindow.openWith(text)
       if (!opened) setNotice("That isn't a link")
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
+  }, [])
+
+  // Dropping one image file anywhere opens the save window with it attached.
+  useEffect(() => {
+    // During dragover only the items are readable, not the files.
+    function onDragOver(event: DragEvent): void {
+      const items = [...(event.dataTransfer?.items ?? [])]
+      if (singleImage(items.filter((item) => item.kind === 'file'))) event.preventDefault()
+    }
+    function onDrop(event: DragEvent): void {
+      event.preventDefault()
+      void singleImage(event.dataTransfer?.files ?? [])
+        ?.arrayBuffer()
+        .then((bytes) => window.api.saveWindow.openWithImage(new Uint8Array(bytes)))
+    }
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('drop', onDrop)
+    }
   }, [])
 
   const sources = useMemo(() => groupBySource(saves ?? []), [saves])
@@ -79,7 +106,7 @@ export function MainView(): React.JSX.Element {
   function row(
     target: View,
     label: string,
-    lead: IconName | 'thumb',
+    lead: IconName | { photo: string | null },
     count?: number
   ): React.JSX.Element {
     return (
@@ -89,7 +116,13 @@ export function MainView(): React.JSX.Element {
         aria-current={isSelected(target) ? 'page' : undefined}
         onClick={() => setView(target)}
       >
-        {lead === 'thumb' ? <span className="sidebar-thumb" /> : <Icon name={lead} />}
+        {typeof lead === 'string' ? (
+          <Icon name={lead} />
+        ) : lead.photo ? (
+          <img className="sidebar-thumb" src={mediaUrl(lead.photo)} alt="" />
+        ) : (
+          <span className="sidebar-thumb" />
+        )}
         <span className="sidebar-row-label">{label}</span>
         {count !== undefined && <span className="sidebar-count tabular">{count}</span>}
       </button>
@@ -117,7 +150,7 @@ export function MainView(): React.JSX.Element {
             {row(
               { kind: 'library', platform: source.platform },
               PLATFORM_LABELS[source.platform],
-              'thumb',
+              { photo: source.saves.map(photoOf).find(Boolean) ?? null },
               source.count
             )}
           </Fragment>

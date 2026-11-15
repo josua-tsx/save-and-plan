@@ -1,5 +1,13 @@
 import type { Save } from '@shared/types'
-import { PLATFORM_LABELS, displayUrl, formatSaveDate, type Source } from './lib/format'
+import {
+  PLATFORM_LABELS,
+  displayUrl,
+  formatDuration,
+  formatSaveDate,
+  mediaUrl,
+  photoOf,
+  type Source
+} from './lib/format'
 
 interface CardProps {
   save: Save
@@ -7,26 +15,73 @@ interface CardProps {
   cardRef?: (element: HTMLButtonElement | null) => void
 }
 
-/** A grid tile. Until Phase 2 fetches thumbnails, every save uses the note-only variant. */
+const PARTIAL_COPY: Partial<Record<Save['platform'], string>> = {
+  instagram: 'Instagram needs a login to show posts. Add a screenshot to keep this one.'
+}
+const PARTIAL_DEFAULT = "Couldn't read this post. Your link and note are saved."
+
+/** A grid tile. Retry sits beside the open button, since a button can't hold another button. */
 export function SaveCard({ save, highlighted = false, cardRef }: CardProps): React.JSX.Element {
-  const link = save.url ? displayUrl(save.url) : 'Screenshot'
-  const meta = [PLATFORM_LABELS[save.platform], formatSaveDate(save.createdAt)]
+  const photo = photoOf(save)
+  const processing = save.status === 'processing'
+  const partial = save.status === 'partial'
+  const tile = photo ? 'photo' : processing ? 'processing' : partial ? 'partial' : null
+  const known = save.title ?? save.caption
+  const title = known ?? (processing ? null : save.url ? displayUrl(save.url) : 'Screenshot')
+  const meta = [PLATFORM_LABELS[save.platform], save.author, formatSaveDate(save.createdAt)]
+  if (partial) meta.push('Partial')
   if (highlighted) meta.push('Already saved')
+
   return (
-    <button
-      ref={cardRef}
-      type="button"
-      className={highlighted ? 'card card-selected' : 'card'}
-      onClick={() => void window.api.saves.openOriginal(save.id)}
-    >
-      {save.note ? (
-        <span className="card-photo card-photo-note">{save.note}</span>
-      ) : (
-        <span className="card-photo card-photo-empty">{PLATFORM_LABELS[save.platform]}</span>
+    <article className={highlighted ? 'card card-selected' : 'card'}>
+      <button
+        ref={cardRef}
+        type="button"
+        className="card-open"
+        onClick={() => {
+          if (save.url) void window.api.saves.openOriginal(save.id)
+        }}
+      >
+        {tile === 'photo' && photo ? (
+          <span className="card-photo card-photo-image">
+            <img
+              src={mediaUrl(photo)}
+              alt=""
+              onLoad={(event) => event.currentTarget.classList.add('card-img-loaded')}
+            />
+            {save.durationSeconds !== null && (
+              <span className="card-badge tabular">{formatDuration(save.durationSeconds)}</span>
+            )}
+          </span>
+        ) : tile === 'processing' ? (
+          <span className="card-photo card-photo-processing" />
+        ) : tile === 'partial' ? (
+          <span className="card-photo card-photo-partial">
+            {PARTIAL_COPY[save.platform] ?? PARTIAL_DEFAULT}
+          </span>
+        ) : save.note ? (
+          <span className="card-photo card-photo-note">{save.note}</span>
+        ) : (
+          <span className="card-photo card-photo-empty">{PLATFORM_LABELS[save.platform]}</span>
+        )}
+        {title ? (
+          <span className="card-title">{title}</span>
+        ) : (
+          <span className="card-title card-title-pending">Processing…</span>
+        )}
+        {tile && save.note && <span className="card-note">{save.note}</span>}
+        <span className="card-meta tabular">{meta.filter(Boolean).join(' · ')}</span>
+      </button>
+      {partial && (
+        <button
+          type="button"
+          className="btn card-retry"
+          onClick={() => void window.api.saves.retry(save.id)}
+        >
+          Retry
+        </button>
       )}
-      <span className="card-title">{save.title ?? link}</span>
-      <span className="card-meta tabular">{meta.join(' · ')}</span>
-    </button>
+    </article>
   )
 }
 
@@ -44,20 +99,27 @@ export function SourceFolder({
   return (
     <button type="button" className="folder" onClick={onOpen}>
       <span className="folder-back" />
-      {peeking.map((save, index) => (
-        <span
-          key={save.id}
-          className="folder-card"
-          style={
-            {
-              '--tilt': `${tilts[index]}deg`,
-              '--shift': `${(index - (peeking.length - 1) / 2) * 22}px`
-            } as React.CSSProperties
-          }
-        >
-          {save.note || (save.url ? displayUrl(save.url) : '')}
-        </span>
-      ))}
+      {peeking.map((save, index) => {
+        const photo = photoOf(save)
+        return (
+          <span
+            key={save.id}
+            className={photo ? 'folder-card folder-card-photo' : 'folder-card'}
+            style={
+              {
+                '--tilt': `${tilts[index]}deg`,
+                '--shift': `${(index - (peeking.length - 1) / 2) * 22}px`
+              } as React.CSSProperties
+            }
+          >
+            {photo ? (
+              <img src={mediaUrl(photo)} alt="" />
+            ) : (
+              save.note || (save.url ? displayUrl(save.url) : '')
+            )}
+          </span>
+        )
+      })}
       <span className="folder-front">
         <span className="folder-name">{PLATFORM_LABELS[source.platform]}</span>
         <span className="folder-meta tabular">

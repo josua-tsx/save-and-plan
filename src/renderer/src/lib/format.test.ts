@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Platform, Save } from '@shared/types'
-import { displayUrl, formatSaveDate, groupBySource } from './format'
+import {
+  displayUrl,
+  formatDuration,
+  formatSaveDate,
+  groupBySource,
+  mediaUrl,
+  photoOf
+} from './format'
 
 function save(id: string, platform: Platform): Save {
   return {
@@ -11,7 +18,10 @@ function save(id: string, platform: Platform): Save {
     note: '',
     title: null,
     author: null,
+    caption: null,
+    durationSeconds: null,
     thumbnailPath: null,
+    screenshotPath: null,
     status: 'ready',
     done: false,
     createdAt: '2026-11-14T00:00:00.000Z',
@@ -56,5 +66,28 @@ describe('groupBySource', () => {
 
   it('returns nothing for an empty library', () => {
     expect(groupBySource([])).toEqual([])
+  })
+})
+
+describe('formatDuration', () => {
+  it('rounds to whole minutes, at least one', () => {
+    expect(formatDuration(213)).toBe('4 min')
+    expect(formatDuration(20)).toBe('1 min')
+    expect(formatDuration(1080)).toBe('18 min')
+  })
+})
+
+describe('mediaUrl', () => {
+  it('points at the sap-media scheme', () => {
+    expect(mediaUrl('thumbnails/a.jpg')).toBe('sap-media://local/thumbnails/a.jpg')
+  })
+})
+
+describe('photoOf', () => {
+  it('prefers the screenshot over the thumbnail', () => {
+    const both = { ...save('a', 'instagram'), thumbnailPath: 't.jpg', screenshotPath: 's.png' }
+    expect(photoOf(both)).toBe('s.png')
+    expect(photoOf({ ...both, screenshotPath: null })).toBe('t.jpg')
+    expect(photoOf(save('b', 'other'))).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 
 // Append only. A migration that has shipped is never edited.
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE saves (
     id TEXT PRIMARY KEY,
@@ -30,6 +30,23 @@ const MIGRATIONS: string[] = [
   CREATE UNIQUE INDEX saves_normalized_url ON saves(normalized_url) WHERE normalized_url IS NOT NULL;
   CREATE INDEX saves_created_at ON saves(created_at DESC);
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `,
+  `
+  CREATE TABLE jobs (
+    id TEXT PRIMARY KEY,
+    save_id TEXT NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
+    step TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending','running','done','empty','failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    run_after TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX jobs_due ON jobs(status, run_after);
+  CREATE INDEX jobs_save ON jobs(save_id);
+  -- Saves from before background processing existed get processed once.
+  UPDATE saves SET status = 'processing' WHERE kind = 'link' AND status = 'ready';
   `
 ]
 

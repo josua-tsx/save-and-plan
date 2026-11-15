@@ -16,7 +16,7 @@
 - Saving never waits on the network (FR-6). A save is written and the window closes before any fetch starts.
 - A failed fetch never loses a save. It is retried in the background and can be retried by hand (FR-11).
 - A typical link is fully processed within 30 seconds.
-- Network calls go only to the saved link's own site, the image URL that site names, `www.youtube.com`, and `i.ytimg.com`. Nothing else.
+- Network calls go only to the saved link's own site, the image URL that site names, `www.youtube.com`, and `i.ytimg.com`. The one exception: a web page whose plain fetch finds no picture is loaded in a hidden browser window, which also contacts the servers that page loads from.
 - Every page fetch uses `User-Agent: Twitterbot/1.0`, except the YouTube watch page, which uses the browser string in Task 4. Gate A showed Facebook and TikTok only send preview tags to a crawler like this.
 - Files live under the app's data folder: `thumbnails/<saveId>.<ext>` and `screenshots/<uuid>.<ext>`. The database stores these relative paths.
 - Accepted images are PNG, JPEG, GIF, and WebP, identified by their first bytes, never by the declared type. SVG is never accepted.
@@ -551,7 +551,7 @@ Run: `npm run typecheck && npm test` — Expected: no errors, all pass.
 Run: `npm run dev`
 
 1. Save a YouTube link. Within 30 seconds it shows its real title, channel, thumbnail, and length.
-2. Save the Instagram reel link. It ends partial and keeps the link and note.
+2. Save the Instagram reel link. Within 30 seconds it shows the reel's picture, caption, and author. A private or deleted post ends partial and keeps the link and note.
 3. Turn Wi-Fi off, save two links, and quit right away with ⌘Q. Turn Wi-Fi on and start the app. Both finish processing without being touched.
 4. Drag a screenshot in. It appears in the list with its image.
 

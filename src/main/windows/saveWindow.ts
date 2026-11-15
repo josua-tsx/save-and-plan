@@ -4,7 +4,7 @@ import { detectPlatform } from '../links/platform'
 import { loadRenderer, preloadPath } from './loadRenderer'
 
 export interface SaveWindow {
-  open(url: string | null): void
+  open(url: string | null, image?: Uint8Array): void
   hide(): void
   isVisible(): boolean
 }
@@ -47,7 +47,7 @@ export function createSaveWindow(): SaveWindow {
   return {
     isVisible: () => window.isVisible(),
     hide: () => window.hide(),
-    open(url) {
+    open(url, image) {
       if (window.isVisible()) {
         window.focus()
         return
@@ -55,7 +55,8 @@ export function createSaveWindow(): SaveWindow {
       void loaded.then(() => {
         window.webContents.send(CHANNELS.saveWindowOpen, {
           url,
-          platform: url ? detectPlatform(url) : null
+          platform: url ? detectPlatform(url) : null,
+          image: image ?? null
         })
         const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
         window.setPosition(
