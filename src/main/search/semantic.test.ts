@@ -88,6 +88,19 @@ describe('createSearch', () => {
     )
   })
 
+  it('weak meaning-only matches are dropped', async () => {
+    const search = createSearch(
+      deps({
+        stored: [
+          { id: 'close', vector: v(0.8, 0.6) },
+          { id: 'weak', vector: v(0.5, 0.866) },
+          { id: 'words', vector: v(0, 1) }
+        ]
+      })
+    )
+    expect(await search.search('x')).toEqual(['words', 'close'])
+  })
+
   it('the same query embeds once', async () => {
     const fetch = vi.fn<Fetcher>(
       async () => new Response(JSON.stringify({ embedding: { values: [1, 0] } }))

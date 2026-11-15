@@ -11,6 +11,9 @@ export interface Embedded {
 const RRF_K = 60
 // FR-14: an exact name from a note must not sink under meaning-only matches.
 const PROTECTED_KEYWORD_HITS = 3
+// Calibrated on a real library, 2026-11-15: right answers scored 0.63 to 0.71, and a query
+// with no right answer topped out at 0.56. Keyword hits are kept whatever their score.
+const MIN_SIMILARITY = 0.6
 // A search waits on this, so it gives up long before the queue's 30 s.
 const QUERY_TIMEOUT_MS = 3000
 
@@ -109,7 +112,8 @@ export function createSearch(deps: {
         return keywordIds
       }
       const started = performance.now()
-      const merged = mergeRankings(keywordIds, rankBySimilarity(vector, stored))
+      const ranked = rankBySimilarity(vector, stored).filter((r) => r.score >= MIN_SIMILARITY)
+      const merged = mergeRankings(keywordIds, ranked)
       onTiming?.(performance.now() - started)
       return merged
     }
