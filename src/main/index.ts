@@ -17,6 +17,7 @@ import { localTime } from '@shared/times'
 import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
 import trayIconPath from '../../resources/trayTemplate.png?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
+import { createDescribeStep } from './ai/describe'
 import { createKeyStore } from './ai/keyStore'
 import { shouldOfferLogin, trayTemplate } from './appShell'
 import { createUnderstandStep } from './ai/understand'
@@ -47,6 +48,9 @@ app.setPath(
 )
 
 registerMediaScheme()
+
+// Gemini reads a 1,024 px image as well as the full one, at a fraction of the upload.
+const LONG_SIDE = 1024
 
 let mainWindow: MainWindow | null = null
 // Module level so the menu bar icon is not collected.
@@ -122,6 +126,20 @@ if (!app.requestSingleInstanceLock()) {
         }),
         read_text: createReadTextStep({
           readText: createTextReader(readTextHelper),
+          saves,
+          mediaRoot
+        }),
+        describe: createDescribeStep({
+          keys,
+          prepare(path) {
+            const image = nativeImage.createFromPath(path)
+            if (image.isEmpty()) return null
+            const { width, height } = image.getSize()
+            const scale = Math.min(1, LONG_SIDE / Math.max(width, height))
+            const sized = scale < 1 ? image.resize({ width: Math.round(width * scale) }) : image
+            return { bytes: sized.toJPEG(80), mimeType: 'image/jpeg' }
+          },
+          fetch: globalThis.fetch,
           saves,
           mediaRoot
         }),

@@ -53,6 +53,10 @@ beforeEach(() => {
         order.push('read_text')
         return 'done'
       },
+      describe: async () => {
+        order.push('describe')
+        return 'done'
+      },
       understand: async () => {
         order.push('understand')
         return 'done'
@@ -72,7 +76,8 @@ test('runs every step in order', async () => {
   expect(saves.get(save.id)?.status).toBe('processing')
   expect(await queue.runDue()).toBe(true)
   expect(await queue.runDue()).toBe(true)
-  expect(order).toEqual(['extract', 'read_text', 'understand'])
+  expect(await queue.runDue()).toBe(true)
+  expect(order).toEqual(['extract', 'read_text', 'describe', 'understand'])
   expect(saves.get(save.id)?.status).toBe('ready')
   expect(changed).toContain(save.id)
   expect(await queue.runDue()).toBe(false)
@@ -144,7 +149,15 @@ test('a failed step still queues the next step', async () => {
     await queue.runDue()
   }
   await drain()
-  expect(order).toEqual(['extract', 'extract', 'extract', 'extract', 'read_text', 'understand'])
+  expect(order).toEqual([
+    'extract',
+    'extract',
+    'extract',
+    'extract',
+    'read_text',
+    'describe',
+    'understand'
+  ])
   expect(saves.get(save.id)?.status).toBe('partial')
 })
 
@@ -206,6 +219,7 @@ test('a step that never finishes times out and is retried', async () => {
     steps: {
       extract: () => new Promise(() => {}),
       read_text: async () => 'done',
+      describe: async () => 'done',
       understand: async () => 'done'
     },
     now,
