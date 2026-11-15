@@ -1382,8 +1382,30 @@ img.sidebar-thumb {
   overflow-x: auto;
 }
 
-.week-shelf-row .week-card {
+.week-shelf-row .week-sortable {
+  flex-shrink: 0;
   width: 133px;
+}
+
+.week-sortable {
+  touch-action: none;
+  border-radius: var(--r-lg);
+}
+
+.week-sortable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.week-sortable-ghost {
+  opacity: 0.3;
+}
+
+.week-lifted {
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lift);
+  transform: scale(1.04);
+  cursor: grabbing;
 }
 
 .week-shelf-empty {
@@ -1399,5 +1421,9 @@ img.sidebar-thumb {
 
   .week-head-track span {
     transition: none;
+  }
+
+  .week-lifted {
+    transform: none;
   }
 }
