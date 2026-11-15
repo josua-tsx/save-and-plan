@@ -1,9 +1,10 @@
-import { BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
 import { localDay } from '@shared/days'
 import { saveName } from '@shared/names'
 import { localTime } from '@shared/times'
 import type {
+  Appearance,
   ArrangeResult,
   CreatePlanInput,
   CreatePlanResult,
@@ -11,13 +12,16 @@ import type {
   Folder,
   FolderNameResult,
   GeminiKeyState,
+  ImportSummary,
   SetGeminiKeyResult,
   PlanDays,
   Save,
   ShortcutState,
   TodayView
 } from '@shared/types'
+import { isAppearance, readAppearance, writeAppearance } from './appearance'
 import type { FoldersRepo } from './db/folders'
+import type { SettingsStore } from './db/settings'
 import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
 import { MAX_INSTRUCTION, type Arranger } from './ai/arrange'
@@ -65,6 +69,11 @@ interface IpcDeps {
   navigation: Navigation
   keys: KeyStore
   settingsWindow: SettingsWindow
+  settings: SettingsStore
+  library: {
+    exportTo(window: BrowserWindow | null): Promise<boolean>
+    importFrom(window: BrowserWindow | null): Promise<ImportSummary | null>
+  }
   onSaveWindowShown(): void
 }
 
@@ -85,6 +94,8 @@ export function registerIpc({
   navigation,
   keys,
   settingsWindow,
+  settings,
+  library,
   onSaveWindowShown
 }: IpcDeps): void {
   function afterSave(result: CreateSaveResult): CreateSaveResult {
@@ -424,6 +435,24 @@ export function registerIpc({
     if (!fromSettings(event)) throw new Error('Not allowed')
     keys.clear()
     return keys.state()
+  })
+
+  ipcMain.handle(CHANNELS.settingsAppearance, (): Appearance => readAppearance(settings))
+  ipcMain.handle(CHANNELS.settingsSetAppearance, (event, value: unknown): Appearance => {
+    if (!fromSettings(event)) throw new Error('Not allowed')
+    if (isAppearance(value)) {
+      writeAppearance(settings, value)
+      nativeTheme.themeSource = value
+    }
+    return readAppearance(settings)
+  })
+  ipcMain.handle(CHANNELS.settingsExportLibrary, (event): Promise<boolean> => {
+    if (!fromSettings(event)) throw new Error('Not allowed')
+    return library.exportTo(BrowserWindow.fromWebContents(event.sender))
+  })
+  ipcMain.handle(CHANNELS.settingsImportLibrary, (event): Promise<ImportSummary | null> => {
+    if (!fromSettings(event)) throw new Error('Not allowed')
+    return library.importFrom(BrowserWindow.fromWebContents(event.sender))
   })
 
   ipcMain.handle(CHANNELS.shortcutGet, (): ShortcutState => shortcuts.get())
