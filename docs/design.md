@@ -64,7 +64,7 @@ Checked on 2026-11-14.
 - Pull in what each platform exposes: title, caption, author, thumbnail, YouTube transcript and length. **Decided**
 - Search by describing what you remember. **Decided**
 - Planner: pick saves and a date range, spread them automatically, drag to adjust. **Decided**
-- "Arrange with AI": describe how you want the plan, and Apple's on-device AI arranges it. **Decided**
+- "Arrange with AI": describe how you want the plan, and Gemini 2.5 Flash arranges it. **Decided**
 - Daily reminders as Mac notifications. **Decided**
 - Mark saves as done, and skipped items roll forward. **Decided**
 - Export the library for backup. **Decided**
@@ -151,7 +151,7 @@ Checked on 2026-11-14.
 - **FR-17:** You can create a plan from selected saves with a name, start date, and end date.
 - **FR-18:** Automatic spreading distributes items evenly across days, or by total video length per day when a daily time budget is set.
 - **FR-19:** Items can be dragged between days and reordered within a day.
-- **FR-20:** "Arrange with AI" sends the plan's items and your instruction to Apple's on-device model and applies its arrangement. You can still drag items afterward.
+- **FR-20:** "Arrange with AI" sends the plan's unfinished items (title, note, length) and your instruction to Gemini 2.5 Flash and applies its arrangement. An answer that misses an item or uses a day outside the plan changes nothing. Undo puts the plan back, and you can still drag items afterward.
 - **FR-21:** Items can be marked done with a checkbox, the same for every kind of save. **Decided.** Unfinished items from past days roll forward to the next day in the plan, or to a new day after the plan's end.
 - **FR-22:** A save can be in more than one plan.
 
@@ -202,9 +202,9 @@ graph TD
     Main --> Planner["Planner logic"]
     Queue --> Extractors["Platform extractors: preview data, YouTube details and transcript"]
     Queue --> OCR["Swift helper: Apple Vision text reading"]
-    Queue --> AppleAI["Apple on-device model via fm serve: summaries, tags, plan arranging"]
-    Queue --> Gemini["Gemini API: embeddings, image descriptions"]
-    Planner --> AppleAI
+    Queue --> AppleAI["Apple on-device model via fm serve: summaries, tags"]
+    Queue --> Gemini["Gemini API: embeddings, image descriptions, plan arranging"]
+    Planner --> Gemini
     Main --> Scheduler["Reminder scheduler"]
     Scheduler --> Notify["macOS notifications"]
     Extractors --> Web["Platform websites"]
@@ -219,7 +219,7 @@ graph TD
 - **Background queue:** a table of pending jobs, so work survives app restarts. Each save runs through these steps in order: extract, read text, describe image, summarize and tag, embed. Each step retries on failure. **Decided**
 - **Platform extractors:** one small module per platform, all with the same interface. Every link first tries generic preview data. YouTube adds video details and the transcript.
 - **Swift helper:** a small command-line program bundled with the app that runs Apple's Vision text reading on an image and prints the result as JSON. Electron can't call Apple's Swift frameworks directly. **Decided**
-- **Apple on-device model:** reached through `fm serve`, a local server built into macOS 27 that speaks OpenAI's chat API. Used for summaries, tags, and plan arranging with structured output. **Decided**
+- **Apple on-device model:** reached through `fm serve`, a local server built into macOS 27 that speaks OpenAI's chat API. Used for summaries and tags with structured output. **Decided**
 - **Gemini API:** used for search embeddings and image descriptions only. Called from the main process with your key, which lives in the macOS Keychain. **Decided**
 - **Planner logic:** spreads items, rolls unfinished items forward (FR-21), and validates AI arrangements before applying them (FR-20).
 - **Reminder scheduler:** checks each minute for reminders due and shows a notification. Missed reminders, for example while the Mac was asleep, show once on wake. **Decided**
@@ -248,7 +248,7 @@ graph LR
 
 - **By count:** split N items across D days as evenly as possible, keeping the selection order.
 - **By time:** with a daily budget, fill each day in order until adding the next video would exceed the budget. Items with unknown length count as 15 minutes. **Decided**
-- **With AI:** send the item list (ID, title, note, length) and your instruction to Apple's model with a schema requiring a day for every item. Reject and fall back to the plain spread if the answer misses items or uses invalid days.
+- **With AI:** send the unfinished items (title, note, length, under short keys instead of IDs) and your instruction to Gemini 2.5 Flash with a schema requiring a day for every item. If the answer misses items or uses invalid days, leave the plan as it was and say so.
 
 ## 11. Data model
 
@@ -326,6 +326,7 @@ Settings (shortcut, default reminder time, Gemini model names) live in a small k
 | Apple model describing images | Vague, and invented text when reading screenshots | Gemini |
 | Apple Vision reading text in images | Key text right, small text partly garbled | Apple Vision |
 | Apple NLEmbedding for search | Right answer 4 of 5 times, with very thin margins | Gemini |
+| Apple model arranging a plan (gate D) | Placed items by position, 0 of 5 with the items shuffled | Gemini 2.5 Flash, 5 of 5 |
 
 **Links, not video files.** Decided. Storing video is expensive and uses disk space. Videos are understood through titles, captions, and transcripts instead. Rejected: screen-recording reels, for the effort per save.
 
@@ -338,7 +339,7 @@ Settings (shortcut, default reminder time, Gemini model names) live in a small k
 | Facebook and Instagram links expose little or nothing | Those saves rely on your note and screenshots | Screenshot saving is in the first version. Test real links early. |
 | YouTube transcripts have no official public API for other people's videos | Transcripts may break when YouTube changes things | Treat transcripts as a bonus. Title, description, and your note still work. |
 | YouTube video length may need YouTube's Data API | Time-based planning gets less accurate | Use a free Data API key, or read it from the page, or let unknown lengths use the estimate. |
-| Apple's model may arrange plans poorly | "Arrange with AI" gives odd results | Validate its answers, fall back to the plain spread, and allow dragging. |
+| Gemini may arrange plans poorly, or its free tier runs out | "Arrange with AI" gives odd results or says the limit is used up | Validate its answers, leave the plan unchanged when they don't fit, offer Undo, and allow dragging. |
 | `fm serve` or the Swift helper behaves differently across macOS updates | AI steps fail after an update | Keep AI providers behind an interface. Gemini can take over any step. |
 | Planner turns into homework and gets ignored | You stop using the app | Painless skipping, automatic roll-forward, fast plan setup. Judge after two weeks of real use. |
 | Mac dies with the only copy of the library | Saves lost | Export, plus keeping the data folder in Time Machine backups. |
@@ -347,7 +348,7 @@ Settings (shortcut, default reminder time, Gemini model names) live in a small k
 
 1. **Which Gemini models to use.** **Open.** Check Google's current model list and free-tier limits, then run one embedding call and one image description call from a test script.
 2. **How to fetch YouTube details.** **Open.** Try the official Data API with a free key and oEmbed plus page reading on 3 to 5 real links, and keep whichever returns length every time.
-3. **Can Apple's model arrange plans well?** **Open.** Give it 7 sample recipes and one instruction, 5 times, and see whether it places every item and follows the instruction.
+3. **Can Apple's model arrange plans well?** **Answered 2026-11-15: no.** With 7 shuffled recipes it passed 0 of 5, placing items by position. Gemini 2.5 Flash passed 5 of 5 on the same test, so Arrange with AI uses Gemini.
 
 ## 15. How we'll know it works
 

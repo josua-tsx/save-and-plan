@@ -299,10 +299,12 @@ What this decides:
 
 **Work:**
 
-- [ ] "Arrange with AI" button and instruction field on the plan.
-- [ ] Send items (ID, title, note, length) and the instruction with a schema. Apply valid answers (FR-20).
-- [ ] Validate answers: every item exactly once, real IDs, dates inside the plan. Fall back to the automatic spread otherwise.
-- [ ] Unit tests for answer validation.
+- [x] "Arrange with AI" button and instruction field on the plan.
+- [x] Send items (title, note, length) and the instruction with a schema. Apply valid answers (FR-20).
+- [x] Validate answers: every item exactly once, real IDs, dates inside the plan. Leave the plan unchanged otherwise.
+- [x] Unit tests for answer validation.
+
+**Result, 2026-11-15:** accepted in the dev app. The pill on the week view sends the plan's unfinished items to `gemini-2.5-flash` under short keys, so Gemini never sees an ID or URL. With 5 saves and "short ones on weekdays, the long one on Sunday," the long video landed on Sunday. A card dragged afterward moved, and Undo put every item back. With Wi-Fi off the plan stayed the same and "Couldn't reach Gemini" showed. Stop cancels a running request without changing the plan.
 
 **Acceptance checks:**
 
@@ -363,7 +365,6 @@ Phase 1, then 2, then 3, then 4. Phase 5 can start after Phase 2. Phase 6 follow
 - What Facebook and Instagram links return (gate A).
 - How to get YouTube length and transcripts reliably (gate A).
 - Which Gemini models to use, and their limits (gate B).
-- Whether Apple's model arranges plans well enough (gate D).
 - Whether a plan actually gets you through your saves (the two-week trial in Phase 8).
 
 ### Next step
