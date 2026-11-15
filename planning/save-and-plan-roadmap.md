@@ -199,6 +199,8 @@ What this decides:
 - Searching the app's data folder for the Gemini key finds nothing.
 - Watching network traffic while saving a screenshot shows calls only to the platform's site and Gemini.
 
+**Gate B result, 2026-11-15:** pass, with a free-tier key. Chosen models: `gemini-embedding-2` for search (3,072 numbers per embedding, about 0.5 s) and `gemini-3.5-flash` for image descriptions (about 11 s, two sentences as asked). `gemini-embedding-001` and `gemini-2.5-flash` also worked, but 2.5's description ran past two sentences into bullet points. Free-tier rate limits still need reading off Google's pricing page. Free-tier content may be used by Google to improve its products, and turning on billing stops that.
+
 **Local AI result, 2026-11-15:** checked in the running app on 14 real saves. Every save got its image text read and a summary with tags, including a pasted screenshot of an article ("An article discusses the importance of craft and context in app design before launching new apps."). Summaries are good. Tags sometimes include a stray word, such as "diaper" on a design article. Not run by hand: turning Apple Intelligence off. Automated tests cover that path. The Gemini items wait on gate B.
 
 ### Phase 4: find saves by describing them
