@@ -7,6 +7,7 @@ import { createSettingsStore } from './db/settings'
 import { createHighlightSlot } from './highlight'
 import { registerIpc } from './ipc'
 import { extractUrl } from './links/extractUrl'
+import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
 import { createShortcutManager } from './shortcut'
 import { createMainWindow, type MainWindow } from './windows/mainWindow'
 import { createSaveWindow } from './windows/saveWindow'
@@ -16,6 +17,8 @@ app.setPath(
   'userData',
   join(app.getPath('appData'), app.isPackaged ? 'Save and Plan' : 'save-and-plan-dev')
 )
+
+registerMediaScheme()
 
 let mainWindow: MainWindow | null = null
 
@@ -27,7 +30,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 
-    const db = openDatabase(join(app.getPath('userData'), 'library.db'))
+    const mediaRoot = app.getPath('userData')
+    handleMediaProtocol(mediaRoot)
+    const db = openDatabase(join(mediaRoot, 'library.db'))
     const saves = createSavesRepo(db)
     const settings = createSettingsStore(db)
     const saveWindow = createSaveWindow()
