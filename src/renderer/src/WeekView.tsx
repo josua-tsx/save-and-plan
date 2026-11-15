@@ -23,6 +23,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { dayLabel, weekdayShort } from '@shared/days'
+import { isTime } from '@shared/times'
 import type { PlanDay, PlanDays, Save, TodayItem } from '@shared/types'
 import { Icon } from './Icon'
 import { dayTotalLabel, saveName, weekLabel } from './lib/planCopy'
@@ -186,6 +187,7 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
   const [direction, setDirection] = useState<'next' | 'prev' | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
+  const [reminderDraft, setReminderDraft] = useState<string | null>(null)
   const loads = useRef(0)
   const dragging = useRef(false)
   const missing = useRef(onMissing)
@@ -338,6 +340,21 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
         <div className="toolbar week-toolbar">
           <h1 className="screen-title">{data.plan.name}</h1>
           <span className="toolbar-meta tabular">{weekLabel(shown, count)}</span>
+          <label className="week-remind">
+            <span className="toolbar-meta">Remind at</span>
+            <input
+              className="text-field tabular"
+              type="time"
+              required
+              value={reminderDraft ?? data.plan.reminderTime}
+              onChange={(event) => {
+                const time = event.target.value
+                setReminderDraft(time)
+                if (isTime(time)) void window.api.plans.setReminder(planId, time)
+              }}
+              onBlur={() => setReminderDraft(null)}
+            />
+          </label>
           <span className="week-nav">
             <button
               type="button"

@@ -1156,10 +1156,16 @@ img.sidebar-thumb {
   border-bottom: 1px solid var(--line);
 }
 
+.week-remind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .week-nav {
   display: flex;
   gap: 2px;
-  margin-left: auto;
 }
 
 .icon-button {

@@ -54,6 +54,8 @@ export interface Api {
     move(itemId: string, day: string, index: number): Promise<boolean>
     add(planId: string, saveId: string, day: string, index: number): Promise<boolean>
     remove(itemId: string): Promise<boolean>
+    /** False when the time is not HH:MM or the plan is gone. */
+    setReminder(planId: string, time: string): Promise<boolean>
     /** Shows the card's native menu and applies the choice. Resolves when the menu closes. */
     itemMenu(itemId: string): Promise<void>
   }
@@ -79,6 +81,7 @@ export const CHANNELS = {
   plansAdd: 'plans:add',
   plansRemove: 'plans:remove',
   plansItemMenu: 'plans:itemMenu',
+  plansSetReminder: 'plans:setReminder',
   savesCreateLink: 'saves:createLink',
   savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',

@@ -60,10 +60,20 @@ export function MainView(): React.JSX.Element {
         setView({ kind: 'library', platform: null })
         setHighlightId(highlight)
       }
+      if (await window.api.app.takeNavigation()) setView({ kind: 'today' })
     }
     void load()
     void window.api.shortcut.get().then(setShortcut)
-    return window.api.saves.onChanged(() => void load())
+    const offChanged = window.api.saves.onChanged(() => void load())
+    // A click while this window is open arrives here; taking it keeps a later load from repeating it.
+    const offNavigate = window.api.app.onNavigate(() => {
+      void window.api.app.takeNavigation()
+      setView({ kind: 'today' })
+    })
+    return () => {
+      offChanged()
+      offNavigate()
+    }
   }, [])
 
   // Today changes at midnight even when nothing is saved, and the window may sit open for days.

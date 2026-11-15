@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
 import { localDay } from '@shared/days'
+import { localTime } from '@shared/times'
 import type {
   CreatePlanInput,
   CreatePlanResult,
@@ -171,6 +172,10 @@ export function registerIpc({
   ipcMain.handle(CHANNELS.plansRemove, (_event, itemId: string): boolean =>
     changed(plans.remove(String(itemId)))
   )
+  ipcMain.handle(CHANNELS.plansSetReminder, (_event, planId: string, time: string): boolean =>
+    changed(plans.setReminder(String(planId), String(time), localTime(new Date())))
+  )
+
   ipcMain.handle(CHANNELS.plansItemMenu, (event, itemId: string): Promise<void> => {
     const id = String(itemId)
     const window = BrowserWindow.fromWebContents(event.sender)
