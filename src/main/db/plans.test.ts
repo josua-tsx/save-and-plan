@@ -439,3 +439,104 @@ describe('reminders', () => {
     expect(row(id).remindedDay).toBeNull()
   })
 })
+
+describe('arrange', () => {
+  const TODAY = '2026-11-15'
+  const itemOf = (saveId: string): string =>
+    (db.prepare('SELECT id FROM plan_items WHERE save_id = ?').get(saveId) as { id: string }).id
+  const byDay = (planId: string): Record<string, string[]> => {
+    const out: Record<string, string[]> = {}
+    for (const r of items(planId)) (out[r.day] ??= []).push(r.save_id)
+    return out
+  }
+
+  it('arrange moves items to the given days in order', () => {
+    const ids = addSaves(3)
+    const id = plan(ids)
+    const ok = plans.arrange(
+      id,
+      [
+        { itemId: itemOf(ids[2]), day: '2026-11-16' },
+        { itemId: itemOf(ids[0]), day: '2026-11-16' },
+        { itemId: itemOf(ids[1]), day: '2026-11-18' }
+      ],
+      TODAY
+    )
+    expect(ok).toBe(true)
+    expect(byDay(id)).toEqual({ '2026-11-16': [ids[2], ids[0]], '2026-11-18': [ids[1]] })
+    expect(items(id).map((r) => r.position)).toEqual([0, 1, 0])
+  })
+
+  it('arrange keeps done items first on their day', () => {
+    const ids = addSaves(3)
+    const id = plan(ids, { endDay: '2026-11-15' })
+    plans.setDone(itemOf(ids[1]), true)
+    const ok = plans.arrange(
+      id,
+      [
+        { itemId: itemOf(ids[2]), day: TODAY },
+        { itemId: itemOf(ids[0]), day: TODAY }
+      ],
+      TODAY
+    )
+    expect(ok).toBe(true)
+    expect(byDay(id)[TODAY]).toEqual([ids[1], ids[2], ids[0]])
+  })
+
+  it('refuses when an item was finished meanwhile', () => {
+    const ids = addSaves(2)
+    const id = plan(ids)
+    const before = items(id)
+    plans.setDone(itemOf(ids[0]), true)
+    const ok = plans.arrange(
+      id,
+      [
+        { itemId: itemOf(ids[0]), day: '2026-11-20' },
+        { itemId: itemOf(ids[1]), day: '2026-11-20' }
+      ],
+      TODAY
+    )
+    expect(ok).toBe(false)
+    expect(items(id)).toEqual(before)
+  })
+
+  it('refuses a past day, a day after the end, an item from another plan, and a repeated item', () => {
+    const ids = addSaves(2)
+    const id = plan(ids)
+    const other = addSaves(1)
+    plan(other)
+    const before = items(id)
+    const a = itemOf(ids[0])
+    expect(plans.arrange(id, [{ itemId: a, day: '2026-11-14' }], TODAY)).toBe(false)
+    expect(plans.arrange(id, [{ itemId: a, day: '2026-11-22' }], TODAY)).toBe(false)
+    expect(plans.arrange(id, [{ itemId: itemOf(other[0]), day: TODAY }], TODAY)).toBe(false)
+    expect(
+      plans.arrange(
+        id,
+        [
+          { itemId: a, day: TODAY },
+          { itemId: a, day: '2026-11-16' }
+        ],
+        TODAY
+      )
+    ).toBe(false)
+    expect(plans.arrange(id, [{ itemId: 'nope', day: TODAY }], TODAY)).toBe(false)
+    expect(items(id)).toEqual(before)
+  })
+
+  it('placements round-trips through arrange', () => {
+    const ids = addSaves(5)
+    const id = plan(ids)
+    plans.setDone(itemOf(ids[3]), true)
+    const original = plans.get(id, TODAY)
+    const snapshot = plans.placements(id)
+    expect(snapshot.map((p) => p.itemId)).toEqual([0, 1, 2, 4].map((i) => itemOf(ids[i])))
+    plans.arrange(
+      id,
+      snapshot.map((p) => ({ ...p, day: '2026-11-21' })),
+      TODAY
+    )
+    expect(plans.arrange(id, snapshot, TODAY)).toBe(true)
+    expect(plans.get(id, TODAY)).toEqual(original)
+  })
+})
