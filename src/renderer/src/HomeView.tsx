@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import type { Platform, Save } from '@shared/types'
+import type { Folder, Platform, Save } from '@shared/types'
 import { Icon } from './Icon'
 import { formatAccelerator } from './lib/accelerator'
-import type { Source } from './lib/format'
-import { SaveCard, SourceFolder } from './SaveCard'
+import { PLATFORM_LABELS, type Source } from './lib/format'
+import { FolderStack, SaveCard } from './SaveCard'
 
 interface Props {
   saves: Save[]
   sources: Source[]
+  /** Each folder's saves, newest first. */
+  folders: { folder: Folder; saves: Save[] }[]
   accelerator: string
   onOpenSource(platform: Platform): void
+  onOpenFolder(folderId: string): void
   onOpenSave(saveId: string): void
 }
 
@@ -22,8 +25,10 @@ const ERRORS = {
 export function HomeView({
   saves,
   sources,
+  folders,
   accelerator,
   onOpenSource,
+  onOpenFolder,
   onOpenSave
 }: Props): React.JSX.Element {
   const [url, setUrl] = useState('')
@@ -104,13 +109,30 @@ export function HomeView({
               ))}
             </div>
           </section>
+          {folders.length > 0 && (
+            <section className="home-section">
+              <h2 className="section-title">Your folders</h2>
+              <div className="folders">
+                {folders.slice(0, 6).map(({ folder, saves: held }) => (
+                  <FolderStack
+                    key={folder.id}
+                    name={folder.name}
+                    saves={held}
+                    onOpen={() => onOpenFolder(folder.id)}
+                    onContextMenu={() => void window.api.folders.rowMenu(folder.id)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
           <section className="home-section">
             <h2 className="section-title">By source</h2>
             <div className="folders">
               {sources.slice(0, 6).map((source) => (
-                <SourceFolder
+                <FolderStack
                   key={source.platform}
-                  source={source}
+                  name={PLATFORM_LABELS[source.platform]}
+                  saves={source.saves}
                   onOpen={() => onOpenSource(source.platform)}
                 />
               ))}

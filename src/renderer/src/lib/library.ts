@@ -6,6 +6,7 @@ export interface LibraryFilter {
   query: string
   status: StatusFilter
   platform: Platform | null
+  folderId: string | null
 }
 
 /** `ranked` is null when there is no query, and then the list keeps its own order. */
@@ -15,6 +16,7 @@ export function filterSaves(saves: Save[], filter: LibraryFilter, ranked: string
   return ordered.filter(
     (save) =>
       (filter.platform === null || save.platform === filter.platform) &&
+      (filter.folderId === null || save.folderIds.includes(filter.folderId)) &&
       matchesStatus(save, filter.status)
   )
 }
@@ -35,8 +37,11 @@ function matchesStatus(save: Save, status: StatusFilter): boolean {
 }
 
 export function emptyMessage(filter: LibraryFilter, total: number, shortcut: string): string {
-  const narrowed = filter.query.trim() !== '' || filter.status !== 'any' || filter.platform !== null
-  return total > 0 && narrowed
+  const searched = filter.query.trim() !== '' || filter.status !== 'any'
+  if (filter.folderId !== null && !searched) {
+    return 'Nothing in this folder yet. Right-click a save to add it.'
+  }
+  return total > 0 && (searched || filter.platform !== null)
     ? 'No saves match. Try other words or another filter.'
     : `No saves yet. Copy a link and press ${shortcut}.`
 }

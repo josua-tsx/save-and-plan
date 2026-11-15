@@ -383,7 +383,9 @@ export function registerIpc({
       return Promise.resolve()
     }
     const ids = saveIds.map(String)
-    const template = folderPickTemplate(folders.list(), {
+    const filed = ids.map((id) => saves.get(id)?.folderIds ?? [])
+    const open = folders.list().filter((folder) => !filed.every((held) => held.includes(folder.id)))
+    const template = folderPickTemplate(open, {
       pick: (folderId) => changed(folders.add(folderId, ids)),
       newFolder: () => event.sender.send(CHANNELS.foldersNewRequested, ids)
     })

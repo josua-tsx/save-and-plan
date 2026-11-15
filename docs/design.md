@@ -78,7 +78,7 @@ Checked on 2026-11-14.
 - Recurring plans: depends on how you actually use plans. **Decided**
 - Streaks: depends on whether reminders alone are enough. **Decided**
 - Voice notes: returns with Android, where speaking is easier than typing. **Decided**
-- Tags and folders: search and plans may make them unnecessary. **Decided**
+- Tags you type yourself: search and plans may make them unnecessary. **Decided** Folders were in this line until 2026-11-15, when real use showed that grouping by platform wasn't enough. See [the folders spec](superpowers/specs/2026-11-15-folders.md).
 
 ### Out of scope
 

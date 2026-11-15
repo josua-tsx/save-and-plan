@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Save } from '@shared/types'
+import type { Folder, Save } from '@shared/types'
 import { Icon } from './Icon'
 import {
   PLATFORM_LABELS,
@@ -14,6 +14,8 @@ const MAX_TITLE = 200
 
 interface Props {
   save: Save
+  /** Every folder, by name. */
+  folders: Folder[]
   /** Opens with the title focused and selected, as the card menu's Edit does. */
   editTitle: boolean
   onOpenPlan(planId: string): void
@@ -77,11 +79,12 @@ function EditableText({
   )
 }
 
-export function SaveDetail({ save, editTitle, onOpenPlan }: Props): React.JSX.Element {
+export function SaveDetail({ save, folders, editTitle, onOpenPlan }: Props): React.JSX.Element {
   const [plans, setPlans] = useState<{ id: string; name: string }[]>([])
   const [broken, setBroken] = useState<string | null>(null)
   const photo = photoOf(save)
   const showPhoto = photo !== null && broken !== photo
+  const filed = folders.filter((folder) => save.folderIds.includes(folder.id))
 
   useEffect(() => {
     let current = true
@@ -178,6 +181,33 @@ export function SaveDetail({ save, editTitle, onOpenPlan }: Props): React.JSX.El
           ))}
         </ul>
       )}
+      <section className="detail-section">
+        <h2 className="section-title">Folders</h2>
+        <ul className="detail-tags detail-folders" aria-label="Folders">
+          {filed.map((folder) => (
+            <li key={folder.id} className="detail-folder">
+              {folder.name}
+              <button
+                type="button"
+                className="detail-folder-remove"
+                aria-label={`Remove from ${folder.name}`}
+                onClick={() => void window.api.folders.remove(folder.id, save.id)}
+              >
+                <Icon name="xmark" size={10} />
+              </button>
+            </li>
+          ))}
+          <li>
+            <button
+              type="button"
+              className="btn detail-folder-add"
+              onClick={() => void window.api.folders.pickMenu([save.id])}
+            >
+              Add to folder…
+            </button>
+          </li>
+        </ul>
+      </section>
       {save.extractedText?.trim() && (
         <details className="detail-section detail-text">
           <summary className="section-title">Text in image</summary>

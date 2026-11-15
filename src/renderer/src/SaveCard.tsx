@@ -5,8 +5,7 @@ import {
   formatDuration,
   formatSaveDate,
   mediaUrl,
-  photoOf,
-  type Source
+  photoOf
 } from './lib/format'
 
 interface CardProps {
@@ -112,17 +111,33 @@ export function SaveCard({
 
 const TILTS: Record<number, number[]> = { 1: [-4], 2: [-6, 6], 3: [-6, 0, 6] }
 
-export function SourceFolder({
-  source,
-  onOpen
+/** A source or one of the owner's folders, with its newest saves peeking out. */
+export function FolderStack({
+  name,
+  saves,
+  onOpen,
+  onContextMenu
 }: {
-  source: Source
+  name: string
+  saves: Save[]
   onOpen(): void
+  onContextMenu?(): void
 }): React.JSX.Element {
-  const peeking = source.saves.slice(0, 3)
+  const peeking = saves.slice(0, 3)
   const tilts = TILTS[peeking.length]
   return (
-    <button type="button" className="folder" onClick={onOpen}>
+    <button
+      type="button"
+      className="folder"
+      onClick={onOpen}
+      onContextMenu={
+        onContextMenu &&
+        ((event) => {
+          event.preventDefault()
+          onContextMenu()
+        })
+      }
+    >
       <span className="folder-back" />
       {peeking.map((save, index) => {
         const photo = photoOf(save)
@@ -146,9 +161,9 @@ export function SourceFolder({
         )
       })}
       <span className="folder-front">
-        <span className="folder-name">{PLATFORM_LABELS[source.platform]}</span>
+        <span className="folder-name">{name}</span>
         <span className="folder-meta tabular">
-          {source.count} {source.count === 1 ? 'save' : 'saves'}
+          {saves.length} {saves.length === 1 ? 'save' : 'saves'}
         </span>
       </span>
     </button>
