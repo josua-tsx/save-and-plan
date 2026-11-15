@@ -1,6 +1,7 @@
-import { BrowserWindow, ipcMain, Menu, shell } from 'electron'
+import { BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import { CHANNELS } from '@shared/api'
 import { localDay } from '@shared/days'
+import { saveName } from '@shared/names'
 import { localTime } from '@shared/times'
 import type {
   ArrangeResult,
@@ -18,6 +19,8 @@ import type { PlansRepo } from './db/plans'
 import type { SavesRepo } from './db/saves'
 import { MAX_INSTRUCTION, type Arranger } from './ai/arrange'
 import { KeyError, type KeyStore } from './ai/keyStore'
+import { deletePlanCopy, deleteSaveCopy, type ConfirmCopy } from './confirmCopy'
+import { deleteSave } from './library/deleteSave'
 import type { HighlightSlot } from './highlight'
 import type { JobQueue } from './jobs/queue'
 import type { Navigation, NavigationTarget } from './navigation'
@@ -32,6 +35,16 @@ import type { SettingsWindow } from './windows/settingsWindow'
 
 const MAX_QUERY = 500
 const MAX_PLAN_SAVES = 500
+const MAX_TITLE = 200
+
+/** Cancel is the default, so Return never deletes. */
+async function confirmDelete(window: BrowserWindow | null, copy: ConfirmCopy): Promise<boolean> {
+  const options = { type: 'warning' as const, ...copy, buttons: ['Delete', 'Cancel'] }
+  const { response } = window
+    ? await dialog.showMessageBox(window, { ...options, defaultId: 1, cancelId: 1 })
+    : await dialog.showMessageBox({ ...options, defaultId: 1, cancelId: 1 })
+  return response === 0
+}
 
 interface IpcDeps {
   saves: SavesRepo
@@ -117,6 +130,37 @@ export function registerIpc({
     if (!saves.get(String(id))) return
     queue.enqueue(String(id))
     mainWindow.send(CHANNELS.savesChanged, undefined)
+  })
+
+  ipcMain.handle(
+    CHANNELS.savesEdit,
+    (_event, id: unknown, change: { title?: unknown; note?: unknown } | undefined): Save | null => {
+      const { title, note } = change ?? {}
+      if (typeof id !== 'string') return null
+      if (title !== undefined && (typeof title !== 'string' || title.trim().length > MAX_TITLE)) {
+        return null
+      }
+      if (note !== undefined && typeof note !== 'string') return null
+      const before = saves.get(id)
+      const after = before && saves.edit(id, { title, note })
+      if (!before || !after) return null
+      // A note feeds the summary and tags. A title only feeds search.
+      if (after.note !== before.note) queue.enqueueFrom(id, 'understand')
+      else if (after.title !== before.title) queue.enqueueFrom(id, 'embed')
+      mainWindow.send(CHANNELS.savesChanged, undefined)
+      return after
+    }
+  )
+
+  ipcMain.handle(CHANNELS.savesRemove, async (event, id: unknown): Promise<boolean> => {
+    const save = typeof id === 'string' ? saves.get(id) : null
+    if (!save) return false
+    const inPlans = plans.ofSave(save.id).map((plan) => plan.name)
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!(await confirmDelete(window, deleteSaveCopy(saveName(save), inPlans)))) return false
+    const removed = deleteSave({ saves, mediaRoot }, save.id)
+    if (removed) mainWindow.send(CHANNELS.savesChanged, undefined)
+    return removed
   })
 
   // Takes an id, never a URL, so a window cannot ask the system to open an arbitrary address.
@@ -228,6 +272,27 @@ export function registerIpc({
       },
       remove: () => changed(plans.remove(id))
     })
+    return new Promise((resolve) =>
+      Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
+    )
+  })
+
+  ipcMain.handle(CHANNELS.plansOfSave, (_event, saveId: unknown) =>
+    typeof saveId === 'string' ? plans.ofSave(saveId) : []
+  )
+
+  ipcMain.handle(CHANNELS.plansPlanMenu, (event, planId: unknown): Promise<void> => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const days = typeof planId === 'string' ? plans.get(planId, today()) : null
+    if (!window || !days) return Promise.resolve()
+    const { plan } = days
+    const count = days.days.reduce((sum, day) => sum + day.items.length, 0)
+    const deletePlan = async (): Promise<void> => {
+      if (await confirmDelete(window, deletePlanCopy(plan.name, count))) {
+        changed(plans.delete(plan.id))
+      }
+    }
+    const template = [{ label: 'Delete plan…', click: () => void deletePlan() }]
     return new Promise((resolve) =>
       Menu.buildFromTemplate(template).popup({ window, callback: () => resolve() })
     )

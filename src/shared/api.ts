@@ -28,6 +28,10 @@ export interface Api {
     openOriginal(id: string): Promise<void>
     /** Starts the save's processing over, as a partial card's Retry does. */
     retry(id: string): Promise<void>
+    /** An empty title goes back to the extracted one. Null when refused or the save is gone. */
+    edit(id: string, change: { title?: string; note?: string }): Promise<Save | null>
+    /** Asks first in a native dialog. True once the save and its images are gone. */
+    remove(id: string): Promise<boolean>
     /** Fires after any save is created or found again. Reload, then call `takeHighlight`. */
     onChanged(cb: () => void): () => void
     /** The save to point out as "Already saved", if one is waiting. Returned once. */
@@ -61,6 +65,10 @@ export interface Api {
     setReminder(planId: string, time: string): Promise<boolean>
     /** Shows the card's native menu and applies the choice. Resolves when the menu closes. */
     itemMenu(itemId: string): Promise<void>
+    /** The plan's native menu, with "Delete plan…". Resolves when the menu closes. */
+    planMenu(planId: string): Promise<void>
+    /** The plans holding the save, oldest first. */
+    ofSave(saveId: string): Promise<{ id: string; name: string }[]>
     /** Asks Gemini to move the plan's unfinished items to days that fit the instruction. */
     arrange(planId: string, instruction: string): Promise<ArrangeResult>
     stopArrange(planId: string): void
@@ -96,6 +104,8 @@ export const CHANNELS = {
   plansAdd: 'plans:add',
   plansRemove: 'plans:remove',
   plansItemMenu: 'plans:itemMenu',
+  plansPlanMenu: 'plans:planMenu',
+  plansOfSave: 'plans:ofSave',
   plansSetReminder: 'plans:setReminder',
   plansArrange: 'plans:arrange',
   plansStopArrange: 'plans:stopArrange',
@@ -104,6 +114,8 @@ export const CHANNELS = {
   savesCreateScreenshot: 'saves:createScreenshot',
   savesOpenOriginal: 'saves:openOriginal',
   savesRetry: 'saves:retry',
+  savesEdit: 'saves:edit',
+  savesRemove: 'saves:remove',
   savesChanged: 'saves:changed',
   savesTakeHighlight: 'saves:takeHighlight',
   saveWindowOpen: 'saveWindow:open',
