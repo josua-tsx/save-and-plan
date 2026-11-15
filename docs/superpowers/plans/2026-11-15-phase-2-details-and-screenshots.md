@@ -16,7 +16,7 @@
 - Saving never waits on the network (FR-6). A save is written and the window closes before any fetch starts.
 - A failed fetch never loses a save. It is retried in the background and can be retried by hand (FR-11).
 - A typical link is fully processed within 30 seconds.
-- Network calls go only to the saved link's own site, the image URL that site names, `www.youtube.com`, and `i.ytimg.com`. Nothing else.
+- Network calls go only to the saved link's own site, the image URL that site names, `www.youtube.com`, and `i.ytimg.com`. The one exception: a web page whose plain fetch finds no picture is loaded in a hidden browser window, which also contacts the servers that page loads from.
 - Every page fetch uses `User-Agent: Twitterbot/1.0`, except the YouTube watch page, which uses the browser string in Task 4. Gate A showed Facebook and TikTok only send preview tags to a crawler like this.
 - Files live under the app's data folder: `thumbnails/<saveId>.<ext>` and `screenshots/<uuid>.<ext>`. The database stores these relative paths.
 - Accepted images are PNG, JPEG, GIF, and WebP, identified by their first bytes, never by the declared type. SVG is never accepted.
