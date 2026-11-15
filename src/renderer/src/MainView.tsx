@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { localDay } from '@shared/days'
 import type { Platform, Save, ShortcutState, TodayView as TodayData } from '@shared/types'
 import { HomeView } from './HomeView'
@@ -12,6 +12,7 @@ import { cardClick, toggle } from './lib/selection'
 import { itemMinutes } from '@shared/spread'
 import { LibraryToolbar, SearchField } from './LibraryToolbar'
 import { SaveCard } from './SaveCard'
+import { SaveDetail } from './SaveDetail'
 import { NewPlanSheet } from './NewPlanSheet'
 import { SelectionBar } from './SelectionBar'
 import { ShortcutBanner } from './ShortcutBanner'
@@ -20,11 +21,14 @@ import { WeekView } from './WeekView'
 import './library.css'
 
 /** `platform: null` is All saves. */
-type View =
+type ListView =
   | { kind: 'home' }
   | { kind: 'today' }
   | { kind: 'week'; planId: string }
   | { kind: 'library'; platform: Platform | null }
+/** `scroll` is where the content area was, put back on Back. `edit` starts in the title. */
+type View =
+  ListView | { kind: 'save'; saveId: string; back: ListView; scroll: number; edit: boolean }
 
 const DEFAULT_ACCELERATOR = 'Control+Alt+S'
 const MESSAGE_MS = 3000
@@ -45,6 +49,8 @@ export function MainView(): React.JSX.Element {
   const [ranked, setRanked] = useState<{ query: string; ids: string[] } | null>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
   const loads = useRef({ saves: 0, today: 0 })
+  const content = useRef<HTMLElement>(null)
+  const restoreScroll = useRef<number | null>(null)
 
   useEffect(() => {
     // The highlight is asked for after each load, not carried on the event, so it still
@@ -53,7 +59,17 @@ export function MainView(): React.JSX.Element {
       const savesLoad = ++loads.current.saves
       const todayLoad = ++loads.current.today
       const [list, plans] = await Promise.all([window.api.saves.list(), window.api.plans.today()])
-      if (savesLoad === loads.current.saves) setSaves(list)
+      if (savesLoad === loads.current.saves) {
+        setSaves(list)
+        // Deleted here or elsewhere: there is nothing left to show.
+        setView((current) => {
+          if (current.kind !== 'save' || list.some((save) => save.id === current.saveId)) {
+            return current
+          }
+          restoreScroll.current = current.scroll
+          return current.back
+        })
+      }
       if (todayLoad === loads.current.today) setToday(plans)
       const highlight = await window.api.saves.takeHighlight()
       if (highlight) {
@@ -199,15 +215,60 @@ export function MainView(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [sheetOpen])
 
+  function openSave(saveId: string, edit = false): void {
+    const scroll = content.current?.scrollTop ?? 0
+    setView((current) =>
+      current.kind === 'save'
+        ? { ...current, saveId, edit }
+        : { kind: 'save', saveId, back: current, scroll, edit }
+    )
+  }
+
+  // Edit from a card's right-click menu, which main shows.
+  useEffect(() => window.api.saves.onEdit((id) => openSave(id, true)), [])
+
+  function goBack(): void {
+    if (view.kind !== 'save') return
+    restoreScroll.current = view.scroll
+    setView(view.back)
+  }
+
+  useLayoutEffect(() => {
+    if (!content.current) return
+    if (restoreScroll.current !== null) content.current.scrollTop = restoreScroll.current
+    else if (view.kind === 'save') content.current.scrollTop = 0
+    restoreScroll.current = null
+  }, [view])
+
+  const openSaveId = view.kind === 'save' ? view.saveId : null
+  const openSaveData = openSaveId ? (saves?.find((save) => save.id === openSaveId) ?? null) : null
+
+  useEffect(() => {
+    if (!openSaveId) return
+    function onKeyDown(event: KeyboardEvent): void {
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      if (event.key === 'Escape' || (event.metaKey && event.key === '[')) {
+        event.preventDefault()
+        goBack()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
+
   function changeQuery(next: string): void {
     setQuery(next)
     if (!next.trim()) setRanked(null)
   }
 
-  function isSelected(candidate: View): boolean {
-    if (candidate.kind === 'week') return view.kind === 'week' && view.planId === candidate.planId
-    if (candidate.kind !== 'library') return view.kind === candidate.kind
-    return view.kind === 'library' && view.platform === candidate.platform
+  function isSelected(candidate: ListView): boolean {
+    const current = view.kind === 'save' ? view.back : view
+    if (candidate.kind === 'week') {
+      return current.kind === 'week' && current.planId === candidate.planId
+    }
+    if (candidate.kind !== 'library') return current.kind === candidate.kind
+    return current.kind === 'library' && current.platform === candidate.platform
   }
 
   function planThese(): void {
@@ -222,7 +283,7 @@ export function MainView(): React.JSX.Element {
     .filter((item) => !item.done).length
 
   function row(
-    target: View,
+    target: ListView,
     label: string,
     lead: IconName | { photo: string | null },
     count?: number | string
@@ -296,8 +357,14 @@ export function MainView(): React.JSX.Element {
         </div>
       </nav>
 
-      <main className="content">
+      <main className="content" ref={content}>
         <div className={view.kind === 'week' ? 'toolbar toolbar-hidden' : 'toolbar'}>
+          {view.kind === 'save' && (
+            <button type="button" className="btn detail-back" onClick={goBack}>
+              <Icon name="chevronLeft" size={14} />
+              Back
+            </button>
+          )}
           {view.kind === 'library' && (
             <>
               <h1 className="screen-title">
@@ -344,7 +411,17 @@ export function MainView(): React.JSX.Element {
               sources={sources}
               accelerator={accelerator}
               onOpenSource={(platform) => setView({ kind: 'library', platform })}
+              onOpenSave={openSave}
             />
+          ) : view.kind === 'save' ? (
+            openSaveData && (
+              <SaveDetail
+                key={`${openSaveData.id}:${view.edit}`}
+                save={openSaveData}
+                editTitle={view.edit}
+                onOpenPlan={(planId) => setView({ kind: 'week', planId })}
+              />
+            )
           ) : view.kind === 'today' ? (
             today && <TodayView today={today} onPlanThese={planThese} />
           ) : view.kind === 'week' ? (
@@ -370,9 +447,8 @@ export function MainView(): React.JSX.Element {
                   onToggleSelect={() => setSelected((current) => toggle(current, save.id))}
                   onCardClick={(metaKey) => {
                     const result = cardClick(pickedIds, save.id, metaKey)
-                    if ('open' in result) {
-                      if (save.url) void window.api.saves.openOriginal(save.id)
-                    } else setSelected(result.selected)
+                    if ('open' in result) openSave(save.id)
+                    else setSelected(result.selected)
                   }}
                   cardRef={(element) => {
                     if (element) cards.current.set(save.id, element)
@@ -407,6 +483,8 @@ export function MainView(): React.JSX.Element {
             onCreated={() => {
               setPlanning(null)
               setSelected([])
+              // "Plan these" set Not planned, which would now hide the saves just planned.
+              setStatus('any')
               setView({ kind: 'today' })
             }}
           />

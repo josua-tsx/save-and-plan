@@ -10,6 +10,7 @@ interface Props {
   sources: Source[]
   accelerator: string
   onOpenSource(platform: Platform): void
+  onOpenSave(saveId: string): void
 }
 
 const ERRORS = {
@@ -18,7 +19,13 @@ const ERRORS = {
   failed: "Couldn't save. Try again."
 }
 
-export function HomeView({ saves, sources, accelerator, onOpenSource }: Props): React.JSX.Element {
+export function HomeView({
+  saves,
+  sources,
+  accelerator,
+  onOpenSource,
+  onOpenSave
+}: Props): React.JSX.Element {
   const [url, setUrl] = useState('')
   const [error, setError] = useState<keyof typeof ERRORS | null>(null)
   const [saving, setSaving] = useState(false)
@@ -93,7 +100,7 @@ export function HomeView({ saves, sources, accelerator, onOpenSource }: Props): 
             <h2 className="section-title">Just saved</h2>
             <div className="grid">
               {saves.slice(0, 4).map((save) => (
-                <SaveCard key={save.id} save={save} />
+                <SaveCard key={save.id} save={save} onCardClick={() => onOpenSave(save.id)} />
               ))}
             </div>
           </section>

@@ -15,6 +15,10 @@ const api: Api = {
     createScreenshot: (input) => ipcRenderer.invoke(CHANNELS.savesCreateScreenshot, input),
     openOriginal: (id) => ipcRenderer.invoke(CHANNELS.savesOpenOriginal, id),
     retry: (id) => ipcRenderer.invoke(CHANNELS.savesRetry, id),
+    edit: (id, change) => ipcRenderer.invoke(CHANNELS.savesEdit, id, change),
+    remove: (id) => ipcRenderer.invoke(CHANNELS.savesRemove, id),
+    cardMenu: (id) => ipcRenderer.invoke(CHANNELS.savesCardMenu, id),
+    onEdit: (cb) => on<string>(CHANNELS.savesEditRequested, cb),
     onChanged: (cb) => on<void>(CHANNELS.savesChanged, () => cb()),
     takeHighlight: () => ipcRenderer.invoke(CHANNELS.savesTakeHighlight)
   },
@@ -36,6 +40,8 @@ const api: Api = {
       ipcRenderer.invoke(CHANNELS.plansAdd, planId, saveId, day, index),
     remove: (itemId) => ipcRenderer.invoke(CHANNELS.plansRemove, itemId),
     itemMenu: (itemId) => ipcRenderer.invoke(CHANNELS.plansItemMenu, itemId),
+    planMenu: (planId) => ipcRenderer.invoke(CHANNELS.plansPlanMenu, planId),
+    ofSave: (saveId) => ipcRenderer.invoke(CHANNELS.plansOfSave, saveId),
     setReminder: (planId, time) => ipcRenderer.invoke(CHANNELS.plansSetReminder, planId, time),
     arrange: (planId, instruction) =>
       ipcRenderer.invoke(CHANNELS.plansArrange, planId, instruction),

@@ -144,3 +144,21 @@ test('migration 8 adds embedded_hash and leaves saves alone', () => {
     embedded_hash: null
   })
 })
+
+test('migration 9 keeps each extracted title', () => {
+  const file = tempFile()
+  const v8 = new Database(file)
+  for (const migration of MIGRATIONS.slice(0, 8)) v8.exec(migration)
+  v8.pragma('user_version = 8')
+  v8.prepare(
+    `INSERT INTO saves (id, kind, platform, note, title, summary, status, created_at, updated_at)
+     VALUES ('a', 'link', 'other', '', 'Pasta night', 'Done.', 'ready', 'x', 'x')`
+  ).run()
+  v8.close()
+  const db = openDatabase(file)
+  expect(db.prepare('SELECT title, extracted_title, title_edited FROM saves').get()).toEqual({
+    title: 'Pasta night',
+    extracted_title: 'Pasta night',
+    title_edited: 0
+  })
+})

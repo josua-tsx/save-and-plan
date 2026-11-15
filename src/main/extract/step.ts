@@ -1,6 +1,6 @@
 import type { SaveFields, SavesRepo } from '../db/saves'
 import type { Step } from '../jobs/queue'
-import { downloadImage, writeThumbnail } from '../media/files'
+import { deleteMedia, downloadImage, writeThumbnail } from '../media/files'
 import { extractGeneric, previewFromHtml } from './generic'
 import { extractInstagram } from './instagram'
 import type { Extraction, Extractor, Fetcher, PageRenderer } from './types'
@@ -51,6 +51,10 @@ export function createExtractStep({
     let thumbnailPath = imageUrl ? await downloadImage(imageUrl, fetch, mediaRoot, save.id) : null
     if (!thumbnailPath && text.screenshot) {
       thumbnailPath = writeThumbnail(text.screenshot, mediaRoot, save.id)
+    }
+    if (!saves.get(save.id)) {
+      if (thumbnailPath) deleteMedia(mediaRoot, thumbnailPath)
+      return 'done'
     }
 
     const fields: SaveFields = {}

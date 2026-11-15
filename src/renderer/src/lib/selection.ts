@@ -3,7 +3,7 @@ export function toggle(selected: string[], id: string): string[] {
   return selected.includes(id) ? selected.filter((s) => s !== id) : [...selected, id]
 }
 
-/** A plain click opens the post until something is selected, then it toggles, as in Photos. */
+/** A plain click opens the save until something is selected, then it toggles, as in Photos. */
 export function cardClick(
   selected: string[],
   id: string,

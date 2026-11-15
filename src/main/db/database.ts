@@ -124,6 +124,12 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE plans ADD COLUMN reminded_day TEXT;`,
   `
   ALTER TABLE saves ADD COLUMN embedded_hash TEXT;
+  `,
+  `
+  -- title is what every reader shows. A typed title sets title_edited, so extraction leaves it.
+  ALTER TABLE saves ADD COLUMN extracted_title TEXT;
+  ALTER TABLE saves ADD COLUMN title_edited INTEGER NOT NULL DEFAULT 0;
+  UPDATE saves SET extracted_title = title;
   `
 ]
 

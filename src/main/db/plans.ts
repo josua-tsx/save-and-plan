@@ -34,7 +34,11 @@ export interface PlansRepo {
   move(itemId: string, day: string, index: number, today: string): boolean
   add(planId: string, saveId: string, day: string, index: number, today: string): boolean
   remove(itemId: string): boolean
+  /** Removes the plan and its items. Its saves stay. */
+  delete(planId: string): boolean
   planOf(itemId: string): string | null
+  /** The plans holding the save, oldest first. */
+  ofSave(saveId: string): { id: string; name: string }[]
   /** Every unfinished item in day then position order. */
   placements(planId: string): Placement[]
   /**
@@ -142,6 +146,11 @@ export function createPlansRepo(
   const setEnd = db.prepare('UPDATE plans SET end_day = ?, updated_at = ? WHERE id = ?')
   const deleteItem = db.prepare('DELETE FROM plan_items WHERE id = ?')
   const inPlan = db.prepare('SELECT 1 FROM plan_items WHERE plan_id = ? AND save_id = ?')
+  const deletePlan = db.prepare('DELETE FROM plans WHERE id = ?')
+  const plansOfSave = db.prepare<[string], { id: string; name: string }>(
+    `SELECT p.id, p.name FROM plans p JOIN plan_items i ON i.plan_id = p.id
+     WHERE i.save_id = ? ORDER BY p.created_at, p.rowid`
+  )
 
   function placeable(plan: PlanRow, day: string, today: string): boolean {
     return (
@@ -364,7 +373,9 @@ export function createPlansRepo(
     move,
     add,
     remove,
+    delete: (planId) => deletePlan.run(planId).changes > 0,
     planOf: (itemId) => itemById.get(itemId)?.plan_id ?? null,
+    ofSave: (saveId) => plansOfSave.all(saveId),
     placements: (planId) =>
       planItems
         .all(planId)

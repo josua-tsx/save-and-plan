@@ -247,7 +247,7 @@ What this decides:
 - [x] Week view with drag between days and reordering within a day (FR-19). Built in Phase 5b, with a "Not planned yet" shelf to drag saves in and out of a plan, and a card menu with "Move to" and "Remove from plan".
 - [x] Mark items done. Roll unfinished past items forward (FR-21).
 - [x] Allow a save in several plans (FR-22).
-- [x] Remove deleted saves from plans (FR-27). The database drops a deleted save's plan items. The app has no delete button yet.
+- [x] Remove deleted saves from plans (FR-27). The database drops a deleted save's plan items. Delete arrived with the save detail page, along with its image files.
 - [x] Unit tests for spreading by count, spreading by time, and roll-forward.
 
 **Acceptance checks:**

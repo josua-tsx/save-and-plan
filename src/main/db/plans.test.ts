@@ -200,6 +200,31 @@ describe('roll-forward and done', () => {
     expect(plans.today('2026-11-15').plans[0].items.map((i) => i.save.id)).toEqual([b])
   })
 
+  it('deleting a plan keeps its saves', () => {
+    const [a, b] = addSaves(2)
+    const first = plan([a, b])
+    const second = plan([a], { name: 'Second' })
+    expect(plans.delete(first)).toBe(true)
+    expect(plans.get(first, '2026-11-15')).toBeNull()
+    expect(items(first)).toEqual([])
+    expect(saves.get(a)).not.toBeNull()
+    expect(saves.get(b)).not.toBeNull()
+    expect(items(second).map((r) => r.save_id)).toEqual([a])
+    expect(plans.delete(first)).toBe(false)
+  })
+
+  it('lists the plans a save is in', () => {
+    const [a, b] = addSaves(2)
+    const first = plan([a, b])
+    const second = plan([a], { name: 'Second' })
+    expect(plans.ofSave(a)).toEqual([
+      { id: first, name: 'Week' },
+      { id: second, name: 'Second' }
+    ])
+    expect(plans.ofSave(b)).toEqual([{ id: first, name: 'Week' }])
+    expect(plans.ofSave('nope')).toEqual([])
+  })
+
   it('today groups by plan and lists tomorrow', () => {
     const [a, b, c] = addSaves(3)
     plan([a, b], { endDay: '2026-11-16' })

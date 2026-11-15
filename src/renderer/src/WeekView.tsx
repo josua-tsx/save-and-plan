@@ -352,6 +352,14 @@ export function WeekView({ planId, saves, today, onMissing }: Props): React.JSX.
       <div className="week">
         <div className="toolbar week-toolbar">
           <h1 className="screen-title">{data.plan.name}</h1>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Plan options"
+            onClick={() => void window.api.plans.planMenu(planId)}
+          >
+            <Icon name="ellipsis" />
+          </button>
           <span className="toolbar-meta tabular">{weekLabel(shown, count)}</span>
           <label className="week-remind">
             <span className="toolbar-meta">Remind at</span>
