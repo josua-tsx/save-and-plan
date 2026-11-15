@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Platform } from '@shared/types'
+import { Icon } from './Icon'
+import { PLATFORM_LABELS } from './lib/format'
 import './save.css'
 
 export function SaveView(): React.JSX.Element {
   const [url, setUrl] = useState('')
+  // Known only for the link the window opened with; editing the link clears it.
+  const [platform, setPlatform] = useState<Platform | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState<'invalid_url' | 'failed' | null>(null)
   const invalid = error === 'invalid_url'
@@ -12,8 +17,9 @@ export function SaveView(): React.JSX.Element {
 
   useEffect(
     () =>
-      window.api.saveWindow.onOpen(({ url: clipboardUrl }) => {
+      window.api.saveWindow.onOpen(({ url: clipboardUrl, platform: clipboardPlatform }) => {
         setUrl(clipboardUrl ?? '')
+        setPlatform(clipboardPlatform)
         setNote('')
         setError(null)
         requestAnimationFrame(() => {
@@ -49,38 +55,42 @@ export function SaveView(): React.JSX.Element {
         if (event.key === 'Escape') window.api.saveWindow.close()
       }}
     >
-      <input
-        ref={linkRef}
-        className="save-field"
-        aria-label="Link"
-        aria-invalid={invalid}
-        aria-describedby={error ? 'save-error' : undefined}
-        placeholder="Link"
-        spellCheck={false}
-        value={url}
-        onChange={(event) => {
-          setUrl(event.target.value)
-          setError(null)
-        }}
-      />
+      <div className="save-top">
+        <Icon name={platform === 'youtube' ? 'playRectangle' : 'link'} size={14} />
+        <input
+          ref={linkRef}
+          className="save-url"
+          aria-label="Link"
+          aria-invalid={invalid}
+          aria-describedby={error ? 'save-error' : undefined}
+          placeholder="Paste a link"
+          spellCheck={false}
+          value={url}
+          onChange={(event) => {
+            setUrl(event.target.value)
+            setPlatform(null)
+            setError(null)
+          }}
+        />
+        {platform && <span>{PLATFORM_LABELS[platform]}</span>}
+      </div>
       <input
         ref={noteRef}
-        className="save-field"
+        className="save-note"
         aria-label="Note (optional)"
-        placeholder="Note (optional)"
+        placeholder="Add a note…"
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      <p className="save-hint" id="save-error" role={error ? 'alert' : undefined}>
-        {error ? (
-          <span className="save-error">
-            {invalid ? 'Enter a valid link' : "Couldn't save. Try again."}
-          </span>
-        ) : (
-          'Enter to save · Esc to close'
-        )}
-      </p>
-      <button type="submit" hidden />
+      <div className="save-footer">
+        <span className="save-error" id="save-error" role={error ? 'alert' : undefined}>
+          {error && (invalid ? 'Enter a valid link' : "Couldn't save. Try again.")}
+        </span>
+        <button type="submit" className="save-submit">
+          Save ↵
+        </button>
+        <span className="kbd">Esc</span>
+      </div>
     </form>
   )
 }

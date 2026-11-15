@@ -2,7 +2,7 @@
 
 Status: approved
 Path: full
-Last updated: 2026-11-14
+Last updated: 2026-11-15
 Owner: Jhon Josua Gono
 
 Each decision is marked **Decided** (the owner chose it), **Default** (proposed, change it freely), or **Open** (not settled).
@@ -193,7 +193,7 @@ Every target here is **Decided**, set for a personal app on your Mac.
 ```mermaid
 graph TD
     User["You"] --> Shortcut["Global shortcut and save window"]
-    User --> UI["Main window: library, search, planner"]
+    User --> UI["Main window: home, library, search, planner"]
     Shortcut --> Main["Electron main process"]
     UI --> Main
     Main --> DB[("SQLite database")]
@@ -213,7 +213,7 @@ graph TD
 ### Components
 
 - **Electron main process:** owns the database, files, global shortcut, menu bar icon, start at login, background queue, and scheduler. It also normalizes links and checks for duplicates (FR-5), exports the library (FR-26), and deletes saves with their files and plan items (FR-27). Electron with React and TypeScript, built with electron-vite. **Decided**
-- **Windows:** a small save window and the main window, both in React. The main window opens on today's plan strip above the library with its filters (FR-16), search, and the planner's week view with drag and drop (FR-19).
+- **Windows:** a small save window and the main window, both in React. The main window is a sidebar app. The sidebar leads with a "Save a link" button, then Home, All saves, and one row per source (YouTube, Facebook, screenshots, and so on, each with a count). Today, the current plan, and Settings sit in the sidebar's footer. Home opens first: a paste-to-save box, the latest saves, a folder per source, and a one-line Today summary along the bottom. The library holds the grid, search, and the status and source filters (FR-16). Today and the week view (FR-19) are their own screens, one click away.
 - **SQLite database:** one local file holding saves, plans, jobs, and settings. Keyword search uses SQLite's built-in full-text search, FTS5. better-sqlite3, and FTS5. **Decided**
 - **Files folder:** screenshots and thumbnails under the app's data folder in `~/Library/Application Support/`.
 - **Background queue:** a table of pending jobs, so work survives app restarts. Each save runs through these steps in order: extract, read text, describe image, summarize and tag, embed. Each step retries on failure. **Decided**
@@ -329,7 +329,7 @@ Settings (shortcut, default reminder time, Gemini model names) live in a small k
 
 **Links, not video files.** Decided. Storing video is expensive and uses disk space. Videos are understood through titles, captions, and transcripts instead. Rejected: screen-recording reels, for the effort per save.
 
-**Saving, finding, and planning on one main screen.** Decided. The main window shows today's planned items in a strip at the top, with the library and search below. With no plan running, the strip is a "Plan these" button. Planning is what sets the app apart, so the planner gets built well, but it never hides the saves. Rejected: opening on the planner alone, which hides the library while a plan runs, and opening on the library alone, which buries planning in a tab.
+**The app leads with saving; the planner is one click away.** Decided 2026-11-15, replacing an earlier decision. The main window opens on Home, which is built around a paste-to-save box, the newest saves, and a folder per source. The sidebar puts the Save button and the sources first and keeps Today and the current plan as quiet rows in its footer. Today's progress still shows on Home as a thin summary bar, so a running plan is never out of sight. Planning is what sets the app apart, and it still gets its own screens, but the first impression is a place where saves land. Rejected: the earlier layout, which opened on today's plan in a strip above the library and read as a planner app with a library attached; opening on the planner alone, which hides the library while a plan runs; and a library with no planning on the first screen, which buries the app's distinct feature.
 
 ## 13. Risks
 
@@ -362,5 +362,6 @@ If the answers are mostly yes, consider Android and cloud sync next. If not, thi
 
 ## 16. Next steps
 
-1. Bring `planning/save-and-plan-roadmap.md` in line with this version through `to-roadmap`.
-2. Settle the three open questions through the roadmap's decision gates.
+1. Build the UI from [design-system.md](design-system.md) and the design canvas it names.
+2. Bring `planning/save-and-plan-roadmap.md` in line with this version through `to-roadmap`.
+3. Settle the three open questions through the roadmap's decision gates.

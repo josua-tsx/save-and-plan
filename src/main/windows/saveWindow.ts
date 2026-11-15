@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron'
 import { CHANNELS } from '@shared/api'
+import { detectPlatform } from '../links/platform'
 import { loadRenderer, preloadPath } from './loadRenderer'
 
 export interface SaveWindow {
@@ -26,6 +27,10 @@ export function createSaveWindow(): SaveWindow {
     type: 'panel',
     skipTaskbar: true,
     fullscreenable: false,
+    transparent: true,
+    vibrancy: 'popover',
+    visualEffectState: 'active',
+    backgroundColor: '#00000000',
     webPreferences: {
       preload: preloadPath,
       sandbox: false,
@@ -48,7 +53,10 @@ export function createSaveWindow(): SaveWindow {
         return
       }
       void loaded.then(() => {
-        window.webContents.send(CHANNELS.saveWindowOpen, { url })
+        window.webContents.send(CHANNELS.saveWindowOpen, {
+          url,
+          platform: url ? detectPlatform(url) : null
+        })
         const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
         window.setPosition(
           Math.round(workArea.x + (workArea.width - WIDTH) / 2),

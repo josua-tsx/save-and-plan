@@ -18,6 +18,7 @@ const api: Api = {
   saveWindow: {
     onOpen: (cb) => on(CHANNELS.saveWindowOpen, cb),
     openWith: (text) => ipcRenderer.invoke(CHANNELS.saveWindowOpenWith, text),
+    openBlank: () => ipcRenderer.send(CHANNELS.saveWindowOpenBlank),
     close: () => ipcRenderer.send(CHANNELS.saveWindowClose),
     shown: () => ipcRenderer.send(CHANNELS.saveWindowShown)
   },

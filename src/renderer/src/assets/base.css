@@ -1,23 +1,61 @@
+/* Tokens from docs/design-system.md sections 2 to 4. Add a value there before adding it here. */
 :root {
   color-scheme: light dark;
+
   --bg: #ffffff;
-  --bg-soft: #f4f4f5;
-  --border: #e2e2e5;
-  --text: #1b1b1f;
-  --text-soft: #6b6b76;
-  --accent: #2f6fed;
-  --danger: #c62828;
+  --sidebar: #f5f5f7;
+  --control: #ffffff;
+  --label: #1d1d1f;
+  --label2: #6e6e73;
+  --label3: #8e8e93;
+  --line: #e5e5ea;
+  --track: #e9e9ed;
+  --ring: #c7c7cc;
+  --tile: #f5f5f7;
+  --folder-back: #e9e9ee;
+  --accent: #007aff;
+  --on-accent: #ffffff;
+  --selection: rgba(0, 0, 0, 0.08);
+  --fill: rgba(0, 0, 0, 0.055);
+  --badge: rgba(0, 0, 0, 0.66);
+  --frost-window: rgba(246, 246, 246, 0.8);
+  --frost-folder: rgba(246, 246, 248, 0.6);
+
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-control: 7px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 12px;
+  --r-panel: 16px;
+  --r-pill: 999px;
+
+  --shadow-control: 0 1px 1px rgba(0, 0, 0, 0.04);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.06), 0 10px 28px rgba(0, 0, 0, 0.14);
+  --shadow-float-half: 0 1px 2px rgba(0, 0, 0, 0.03), 0 10px 28px rgba(0, 0, 0, 0.07);
+  --shadow-peek: 0 2px 8px rgba(0, 0, 0, 0.16);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1b1b1f;
-    --bg-soft: #26262b;
-    --border: #36363d;
-    --text: #f1f1f4;
-    --text-soft: #a0a0ab;
-    --accent: #7aa7ff;
-    --danger: #ff8a80;
+    --bg: #1e1e1e;
+    --sidebar: #28282a;
+    --control: #3a3a3c;
+    --label: #f5f5f7;
+    --label2: #a1a1a6;
+    --label3: #8e8e93;
+    --line: #3a3a3c;
+    --track: #3a3a3c;
+    --ring: #636366;
+    --tile: #2c2c2e;
+    --folder-back: #2c2c2e;
+    --accent: #0a84ff;
+    --selection: rgba(255, 255, 255, 0.1);
+    --fill: rgba(255, 255, 255, 0.08);
+    --frost-window: rgba(40, 40, 42, 0.8);
+    --frost-folder: rgba(44, 44, 46, 0.86);
   }
 }
 
@@ -30,17 +68,84 @@
 
 body {
   min-height: 100vh;
-  color: var(--text);
+  color: var(--label);
   background: var(--bg);
   font:
-    14px/1.5 -apple-system,
+    13px/1.4 -apple-system,
     BlinkMacSystemFont,
+    'SF Pro Text',
+    system-ui,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+  cursor: default;
+  user-select: none;
+}
+
+[data-window='save'] body {
+  background: transparent;
 }
 
 input,
 button {
   font: inherit;
   color: inherit;
+}
+
+input {
+  user-select: text;
+}
+
+button {
+  cursor: default;
+}
+
+.kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: var(--r-xs);
+  background: var(--selection);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--control);
+  box-shadow: var(--shadow-control);
+  white-space: nowrap;
+  transition: transform 120ms ease-out;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.btn-primary .kbd {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, border-color !important;
+  }
 }

@@ -13,12 +13,15 @@ export function createMainWindow(): MainWindow {
 
   function build(): BrowserWindow {
     const created = new BrowserWindow({
-      width: 900,
-      height: 670,
-      minWidth: 480,
-      minHeight: 360,
+      width: 1280,
+      height: 800,
+      minWidth: 1180,
+      minHeight: 720,
       show: false,
       title: 'Save and Plan',
+      titleBarStyle: 'hiddenInset',
+      // Centers the traffic lights in the sidebar's 52 px top band.
+      trafficLightPosition: { x: 20, y: 20 },
       webPreferences: {
         preload: preloadPath,
         sandbox: false,

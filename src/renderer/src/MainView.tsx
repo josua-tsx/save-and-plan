@@ -1,0 +1,178 @@
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import type { Platform, Save, ShortcutState } from '@shared/types'
+import { HomeView } from './HomeView'
+import { Icon, type IconName } from './Icon'
+import { formatAccelerator } from './lib/accelerator'
+import { PLATFORM_LABELS, groupBySource } from './lib/format'
+import { SaveCard } from './SaveCard'
+import { ShortcutBanner } from './ShortcutBanner'
+import './library.css'
+
+/** `platform: null` is All saves. */
+type View = { kind: 'home' } | { kind: 'library'; platform: Platform | null }
+
+const DEFAULT_ACCELERATOR = 'Control+Alt+S'
+const MESSAGE_MS = 3000
+
+export function MainView(): React.JSX.Element {
+  const [saves, setSaves] = useState<Save[] | null>(null)
+  const [shortcut, setShortcut] = useState<ShortcutState | null>(null)
+  const [view, setView] = useState<View>({ kind: 'home' })
+  const [highlightId, setHighlightId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const cards = useRef(new Map<string, HTMLButtonElement>())
+
+  useEffect(() => {
+    // The highlight is asked for after each load, not carried on the event, so it still
+    // arrives when this window was closed at the moment a duplicate was found.
+    async function load(): Promise<void> {
+      setSaves(await window.api.saves.list())
+      const highlight = await window.api.saves.takeHighlight()
+      if (highlight) {
+        setView({ kind: 'library', platform: null })
+        setHighlightId(highlight)
+      }
+    }
+    void load()
+    void window.api.shortcut.get().then(setShortcut)
+    return window.api.saves.onChanged(() => void load())
+  }, [])
+
+  useEffect(() => {
+    if (!highlightId) return
+    cards.current.get(highlightId)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    const timer = setTimeout(() => setHighlightId(null), MESSAGE_MS)
+    return () => clearTimeout(timer)
+  }, [highlightId])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), MESSAGE_MS)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  // FR-3: pasting a link anywhere in the window opens the save window with it filled in.
+  useEffect(() => {
+    async function onPaste(event: ClipboardEvent): Promise<void> {
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      const text = event.clipboardData?.getData('text/plain') ?? ''
+      const opened = await window.api.saveWindow.openWith(text)
+      if (!opened) setNotice("That isn't a link")
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
+
+  const sources = useMemo(() => groupBySource(saves ?? []), [saves])
+  const accelerator = shortcut?.accelerator ?? DEFAULT_ACCELERATOR
+  const shown =
+    view.kind === 'library' && view.platform
+      ? (sources.find((s) => s.platform === view.platform)?.saves ?? [])
+      : (saves ?? [])
+
+  function isSelected(candidate: View): boolean {
+    if (candidate.kind === 'home') return view.kind === 'home'
+    return view.kind === 'library' && view.platform === candidate.platform
+  }
+
+  function row(
+    target: View,
+    label: string,
+    lead: IconName | 'thumb',
+    count?: number
+  ): React.JSX.Element {
+    return (
+      <button
+        type="button"
+        className={isSelected(target) ? 'sidebar-row sidebar-row-selected' : 'sidebar-row'}
+        aria-current={isSelected(target) ? 'page' : undefined}
+        onClick={() => setView(target)}
+      >
+        {lead === 'thumb' ? <span className="sidebar-thumb" /> : <Icon name={lead} />}
+        <span className="sidebar-row-label">{label}</span>
+        {count !== undefined && <span className="sidebar-count tabular">{count}</span>}
+      </button>
+    )
+  }
+
+  return (
+    <div className="shell">
+      <nav className="sidebar" aria-label="Sidebar">
+        <div className="drag-band" />
+        <button
+          type="button"
+          className="btn btn-primary sidebar-save"
+          onClick={() => window.api.saveWindow.openBlank()}
+        >
+          <Icon name="plus" size={14} />
+          <span className="sidebar-row-label">Save a link</span>
+          {shortcut?.registered && <span className="kbd">{formatAccelerator(accelerator)}</span>}
+        </button>
+        {row({ kind: 'home' }, 'Home', 'house')}
+        {row({ kind: 'library', platform: null }, 'All saves', 'bookmark', saves?.length ?? 0)}
+        {sources.length > 0 && <p className="sidebar-label">Sources</p>}
+        {sources.map((source) => (
+          <Fragment key={source.platform}>
+            {row(
+              { kind: 'library', platform: source.platform },
+              PLATFORM_LABELS[source.platform],
+              'thumb',
+              source.count
+            )}
+          </Fragment>
+        ))}
+      </nav>
+
+      <main className="content">
+        <div className="toolbar">
+          {view.kind === 'library' && (
+            <>
+              <h1 className="screen-title">
+                {view.platform ? PLATFORM_LABELS[view.platform] : 'All saves'}
+              </h1>
+              <span className="toolbar-meta tabular">{shown.length}</span>
+            </>
+          )}
+        </div>
+
+        <div className="banners">
+          <ShortcutBanner shortcut={shortcut} onChange={setShortcut} />
+          {notice && (
+            <div className="banner" role="status">
+              {notice}
+            </div>
+          )}
+        </div>
+
+        {saves &&
+          (view.kind === 'home' ? (
+            <HomeView
+              saves={saves}
+              sources={sources}
+              accelerator={accelerator}
+              onOpenSource={(platform) => setView({ kind: 'library', platform })}
+            />
+          ) : shown.length === 0 ? (
+            <p className="empty">
+              No saves yet. Copy a link and press {formatAccelerator(accelerator)}.
+            </p>
+          ) : (
+            <div className="grid library-grid">
+              {shown.map((save) => (
+                <SaveCard
+                  key={save.id}
+                  save={save}
+                  highlighted={save.id === highlightId}
+                  cardRef={(element) => {
+                    if (element) cards.current.set(save.id, element)
+                    else cards.current.delete(save.id)
+                  }}
+                />
+              ))}
+            </div>
+          ))}
+      </main>
+    </div>
+  )
+}

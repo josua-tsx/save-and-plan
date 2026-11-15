@@ -1,4 +1,4 @@
-import type { CreateLinkResult, Save, ShortcutState } from './types'
+import type { CreateLinkResult, Platform, Save, ShortcutState } from './types'
 
 /** Everything a window can ask the main process to do. Exposed as `window.api`. */
 export interface Api {
@@ -12,8 +12,10 @@ export interface Api {
     takeHighlight(): Promise<string | null>
   }
   saveWindow: {
-    onOpen(cb: (p: { url: string | null }) => void): () => void
+    onOpen(cb: (p: { url: string | null; platform: Platform | null }) => void): () => void
     openWith(text: string): Promise<boolean>
+    /** Opens the save window with an empty link field, as the sidebar's "Save a link" does. */
+    openBlank(): void
     close(): void
     shown(): void
   }
@@ -31,6 +33,7 @@ export const CHANNELS = {
   savesTakeHighlight: 'saves:takeHighlight',
   saveWindowOpen: 'saveWindow:open',
   saveWindowOpenWith: 'saveWindow:openWith',
+  saveWindowOpenBlank: 'saveWindow:openBlank',
   saveWindowClose: 'saveWindow:close',
   saveWindowShown: 'saveWindow:shown',
   shortcutGet: 'shortcut:get',

@@ -59,6 +59,7 @@ export function registerIpc({
     saveWindow.open(url)
     return true
   })
+  ipcMain.on(CHANNELS.saveWindowOpenBlank, () => saveWindow.open(null))
   ipcMain.on(CHANNELS.saveWindowClose, () => saveWindow.hide())
   ipcMain.on(CHANNELS.saveWindowShown, () => onSaveWindowShown())
 

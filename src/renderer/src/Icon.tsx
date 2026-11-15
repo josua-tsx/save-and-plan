@@ -1,0 +1,29 @@
+// Outline stand-ins for the SF Symbols named in docs/design-system.md section 5.
+const PATHS = {
+  plus: 'M8 3v10M3 8h10',
+  house: 'M2.5 7.5 8 3l5.5 4.5M4 6.5V13h3v-3h2v3h3V6.5',
+  bookmark: 'M4.5 2.5h7v11L8 10.5l-3.5 3z',
+  link: 'M7 9a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.8.8M9 7a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.8-.8',
+  playRectangle: 'M2 4h12v8H2zM7 6.3v3.4L9.8 8z'
+}
+
+export type IconName = keyof typeof PATHS
+
+export function Icon({ name, size = 16 }: { name: IconName; size?: number }): React.JSX.Element {
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  )
+}
