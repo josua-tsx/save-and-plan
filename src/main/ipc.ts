@@ -223,6 +223,10 @@ export function registerIpc({
       // eslint-disable-next-line preserve-caught-error -- the cause can quote the key
       throw new Error('Could not save the key')
     }
+    // Saves processed without a key get their description and embedding now.
+    if (queue.enqueueWhereEmpty(['describe', 'embed']) > 0) {
+      mainWindow.send(CHANNELS.savesChanged, undefined)
+    }
     return { ok: true, state: keys.state() }
   })
   ipcMain.handle(CHANNELS.settingsClearGeminiKey, (event): GeminiKeyState => {

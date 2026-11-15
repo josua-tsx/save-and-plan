@@ -15,6 +15,8 @@ export type Step = (save: Save) => Promise<'done' | 'empty'>
 export interface JobQueue {
   /** Starts the save's processing over from the first step. */
   enqueue(saveId: string): void
+  /** Starts over every save where one of `steps` came back empty. Returns how many. */
+  enqueueWhereEmpty(steps: StepName[]): number
   start(): void
   /** Runs the oldest due job, if there is one. Returns whether it ran one. */
   runDue(): Promise<boolean>
@@ -78,6 +80,10 @@ export function createJobQueue({
   )
   const resetRunning = db.prepare(
     "UPDATE jobs SET status = 'pending', updated_at = ? WHERE status = 'running'"
+  )
+  const emptyAt = db.prepare<[string], { save_id: string }>(
+    `SELECT DISTINCT save_id FROM jobs
+     WHERE status = 'empty' AND step IN (SELECT value FROM json_each(?))`
   )
   const orphans = db.prepare<[], { id: string }>(
     `SELECT id FROM saves WHERE status = 'processing' AND NOT EXISTS (
@@ -199,6 +205,12 @@ export function createJobQueue({
     enqueue(saveId) {
       enqueueNow(saveId)
       if (started) schedule(0)
+    },
+    enqueueWhereEmpty(steps) {
+      const ids = emptyAt.all(JSON.stringify(steps)).map((row) => row.save_id)
+      for (const id of ids) enqueueNow(id)
+      if (started && ids.length > 0) schedule(0)
+      return ids.length
     },
     start() {
       resetRunning.run(iso())

@@ -179,6 +179,23 @@ test('start resets running jobs', async () => {
   expect(saves.get(save.id)?.status).toBe('ready')
 })
 
+test('saves whose given steps came back empty run again', async () => {
+  step = async () => 'empty'
+  const skipped = newSave()
+  queue.enqueue(skipped.id)
+  await drain()
+  step = async () => 'done'
+  const fine = newSave()
+  queue.enqueue(fine.id)
+  await drain()
+  order = []
+  expect(queue.enqueueWhereEmpty(['read_text'])).toBe(0)
+  expect(queue.enqueueWhereEmpty(['extract', 'describe'])).toBe(1)
+  await drain()
+  expect(order).toEqual(['extract', 'read_text', 'describe', 'understand', 'embed'])
+  expect(saves.get(skipped.id)?.status).toBe('ready')
+})
+
 test('start queues processing saves that have no job', () => {
   const save = newSave()
   queue.start()
