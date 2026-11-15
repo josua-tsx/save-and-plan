@@ -1,11 +1,22 @@
-import { app, clipboard, globalShortcut, Notification, powerMonitor } from 'electron'
+import {
+  app,
+  clipboard,
+  globalShortcut,
+  Menu,
+  nativeImage,
+  Notification,
+  powerMonitor,
+  Tray
+} from 'electron'
 import { join } from 'path'
 import { optimizer } from '@electron-toolkit/utils'
 import { CHANNELS } from '@shared/api'
 import { localDay } from '@shared/days'
 import { localTime } from '@shared/times'
 import readTextHelper from '../../resources/bin/read-text?asset&asarUnpack'
+import trayIconPath from '../../resources/trayTemplate.png?asset&asarUnpack'
 import { createAppleModel } from './ai/appleModel'
+import { shouldOfferLogin, trayTemplate } from './appShell'
 import { createUnderstandStep } from './ai/understand'
 import { openDatabase } from './db/database'
 import { createPlansRepo } from './db/plans'
@@ -35,6 +46,8 @@ app.setPath(
 registerMediaScheme()
 
 let mainWindow: MainWindow | null = null
+// Module level so the menu bar icon is not collected.
+let tray: Tray | null = null
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -50,8 +63,14 @@ if (!app.requestSingleInstanceLock()) {
     const saves = createSavesRepo(db)
     const settings = createSettingsStore(db)
     const saveWindow = createSaveWindow()
-    const main = createMainWindow()
+    // Started at login, the app waits in the menu bar.
+    const showOnStart = !app.getLoginItemSettings().wasOpenedAtLogin
+    const main = createMainWindow({ showOnStart })
     mainWindow = main
+    main.onClosed(() => app.dock?.hide())
+    main.onShown(() => void app.dock?.show())
+    if (!showOnStart) app.dock?.hide()
+    if (shouldOfferLogin(settings, app.isPackaged)) app.setLoginItemSettings({ openAtLogin: true })
 
     const logTiming = process.env['SAP_TIMING'] === '1'
     let pressedAt: number | null = null
@@ -95,6 +114,43 @@ if (!app.requestSingleInstanceLock()) {
 
     const plans = createPlansRepo(db, saves)
     const navigation = createNavigation()
+
+    function openToday(): void {
+      navigation.request('today')
+      main.show()
+      main.send(CHANNELS.appNavigate, 'today')
+    }
+
+    const trayIcon = nativeImage.createFromPath(trayIconPath)
+    trayIcon.setTemplateImage(true)
+    tray = new Tray(trayIcon)
+    tray.setToolTip('Save and Plan')
+    // Built on each click so the Today count is current.
+    const popUpTrayMenu = (): void => {
+      const today = plans.today(localDay(new Date()))
+      const menu = Menu.buildFromTemplate(
+        trayTemplate(
+          {
+            left: today.plans.length
+              ? today.plans.reduce((n, b) => n + b.items.filter((i) => !i.done).length, 0)
+              : null,
+            openAtLogin: app.getLoginItemSettings().openAtLogin,
+            canSetLogin: app.isPackaged
+          },
+          {
+            open: () => main.show(),
+            saveLink: () => saveWindow.open(null),
+            openToday,
+            toggleLogin: () =>
+              app.setLoginItemSettings({ openAtLogin: !app.getLoginItemSettings().openAtLogin }),
+            quit: () => app.quit()
+          }
+        )
+      )
+      tray?.popUpContextMenu(menu)
+    }
+    tray.on('click', popUpTrayMenu)
+    tray.on('right-click', popUpTrayMenu)
     // Held so a shown notification is not collected before its click arrives.
     const shown = new Set<Notification>()
 
@@ -107,9 +163,7 @@ if (!app.requestSingleInstanceLock()) {
           shown.add(notification)
           notification.on('click', () => {
             shown.delete(notification)
-            navigation.request('today')
-            main.show()
-            main.send(CHANNELS.appNavigate, 'today')
+            openToday()
           })
           notification.on('close', () => shown.delete(notification))
           notification.show()
